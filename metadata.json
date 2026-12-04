@@ -1,0 +1,6 @@
+{
+  "name": "Royal International School",
+  "description": "Royal International School, Kotla Vihar Phase II, Baprola, New Delhi — CBSE Affiliated Senior Secondary Institution (Est. 2006).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
