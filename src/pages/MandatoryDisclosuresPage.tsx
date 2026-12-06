@@ -54,15 +54,15 @@ export const MandatoryDisclosuresPage: React.FC = () => {
         breadcrumbs={[{ label: 'Mandatory Public Disclosure' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           {(['A', 'B', 'C', 'D'] as const).map((sec) => {
             const meta = SECTION_TITLES[sec];
             const rows = grouped[sec];
             return (
               <div key={sec} className="bg-white border border-[#252A29]/12 overflow-hidden">
-                <div className="p-6 sm:p-8 border-b border-[#252A29]/12 bg-[#F6F4EC]/50">
-                  <h2 className="font-serif text-2xl font-semibold text-[#192B43]">
+                <div className="p-6 sm:p-8 border-b border-[#252A29]/12 bg-[#F7F6F1]/50">
+                  <h2 className="font-serif text-2xl font-semibold text-[#0F294A]">
                     {meta.heading}
                   </h2>
                   <p className="mt-1.5 text-sm text-[#525957] max-w-3xl">{meta.description}</p>
@@ -71,7 +71,7 @@ export const MandatoryDisclosuresPage: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#252A29]/12 text-xs uppercase tracking-wider text-[#525957] bg-[#F6F4EC]/30">
+                      <tr className="border-b border-[#252A29]/12 text-xs uppercase tracking-wider text-[#525957] bg-[#F7F6F1]/30">
                         <th className="py-3.5 px-6 font-semibold w-28">Code</th>
                         <th className="py-3.5 px-6 font-semibold">Information / Document</th>
                         <th className="py-3.5 px-6 font-semibold">Details / Status</th>
@@ -80,14 +80,14 @@ export const MandatoryDisclosuresPage: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-[#252A29]/10 text-sm">
                       {rows.map((row) => (
-                        <tr key={row.id} className="hover:bg-[#F6F4EC]/40">
+                        <tr key={row.id} className="hover:bg-[#F7F6F1]/40">
                           <td className="py-4 px-6 font-mono tabular-nums text-xs text-[#525957]">
                             {row.document_code}
                           </td>
-                          <td className="py-4 px-6 font-medium text-[#192B43]">{row.title}</td>
+                          <td className="py-4 px-6 font-medium text-[#0F294A]">{row.title}</td>
                           <td className="py-4 px-6 text-[#525957]">
                             <p>{row.summary_value}</p>
-                            <p className="text-xs mt-1 text-[#183F35]">
+                            <p className="text-xs mt-1 text-[#0F294A]">
                               {row.verification_status}
                             </p>
                           </td>
@@ -97,7 +97,7 @@ export const MandatoryDisclosuresPage: React.FC = () => {
                                 href={row.pdf_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#183F35] text-white text-xs font-semibold hover:bg-[#112D26]"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F294A] text-white text-xs font-semibold hover:bg-[#091B33]"
                               >
                                 <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>View PDF</span>

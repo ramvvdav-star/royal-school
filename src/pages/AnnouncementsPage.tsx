@@ -52,7 +52,7 @@ export const AnnouncementsPage: React.FC = () => {
         breadcrumbs={[{ label: 'News & Announcements' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="bg-white border border-[#252A29]/12 p-5 space-y-4">
             <div className="relative max-w-md">
@@ -63,7 +63,7 @@ export const AnnouncementsPage: React.FC = () => {
                 placeholder="Search circulars and notices..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 text-sm border border-[#252A29]/20 focus:border-[#183F35] focus:outline-none"
+                className="w-full pl-10 pr-4 py-2.5 text-sm border border-[#252A29]/20 focus:border-[#0F294A] focus:outline-none"
               />
             </div>
 
@@ -75,8 +75,8 @@ export const AnnouncementsPage: React.FC = () => {
                   onClick={() => setCategory(cat)}
                   className={`px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                     category === cat
-                      ? 'bg-[#183F35] text-white'
-                      : 'bg-[#F6F4EC] text-[#252A29] hover:bg-[#ECE8DA]'
+                      ? 'bg-[#0F294A] text-white'
+                      : 'bg-[#F7F6F1] text-[#252A29] hover:bg-[#ECE8DA]'
                   }`}
                 >
                   {cat}
@@ -101,13 +101,13 @@ export const AnnouncementsPage: React.FC = () => {
                       {item.is_pinned && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-sans font-semibold text-[#183F35]">
+                          <span className="font-sans font-semibold text-[#0F294A]">
                             Pinned Notice
                           </span>
                         </>
                       )}
                     </div>
-                    <h2 className="font-serif text-2xl font-semibold text-[#192B43]">
+                    <h2 className="font-serif text-2xl font-semibold text-[#0F294A]">
                       <Link to={`/announcements/${item.id}`} className="hover:underline underline-offset-4">
                         {item.title}
                       </Link>
@@ -121,7 +121,7 @@ export const AnnouncementsPage: React.FC = () => {
                         href={item.pdf_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#252A29]/20 text-xs font-semibold text-[#192B43] hover:bg-[#F6F4EC]"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#252A29]/20 text-xs font-semibold text-[#0F294A] hover:bg-[#F7F6F1]"
                       >
                         <FileText className="w-4 h-4" aria-hidden="true" />
                         <span>Download PDF</span>
@@ -129,7 +129,7 @@ export const AnnouncementsPage: React.FC = () => {
                     )}
                     <Link
                       to={`/announcements/${item.id}`}
-                      className="inline-flex items-center gap-1 text-sm font-semibold text-[#183F35] hover:text-[#192B43]"
+                      className="inline-flex items-center gap-1 text-sm font-semibold text-[#0F294A] hover:text-[#0F294A]"
                     >
                       <span>Read Notice</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />

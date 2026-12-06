@@ -3,63 +3,67 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   AcademicCalendarItem,
   AcademicProgramme,
+  AchievementItem,
   AdmissionEnquiry,
   Announcement,
+  AttendanceRecord,
+  AuditLogItem,
   ContactEnquiry,
   DisclosureDocument,
   EnquiryStatus,
+  ExaminationItem,
+  ExamScheduleItem,
   Facility,
+  FacultyProfile,
+  FeePayment,
+  FeeRecord,
+  FeeStructure,
   GalleryImage,
+  HomeworkItem,
+  HomeworkSubmission,
+  MarkRecord,
+  NotificationItem,
+  ParentRecord,
+  PortalMessage,
   PrincipalMessage,
+  SchoolClass,
   SchoolDatabaseSnapshot,
   SchoolEvent,
+  SchoolSection,
   SchoolSettings,
+  StudentParentLink,
+  StudentRecord,
+  StudyMaterialItem,
+  SubjectItem,
+  TeacherAssignment,
+  TeacherRecord,
+  TestimonialItem,
+  TimetableSlot,
+  UserRole,
 } from '../types/school';
 
-const PREVIEW_CONTENT_STORAGE_KEY = 'ris_cms_content_v1';
+const PREVIEW_CONTENT_STORAGE_KEY = 'ris_cms_content_v2';
 
-// Deep clone helper
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-// Note: Public snapshot persistence in browser is strictly limited to non-PII published CMS content
-// when running without Supabase credentials. Private enquiries are kept in memory / Supabase only.
-function loadLocalContentSnapshot(): SchoolDatabaseSnapshot {
-  const base = clone(INITIAL_SCHOOL_DATA);
-  if (typeof window === 'undefined') return base;
+// Non-PII public website CMS snapshot only (never stores private student/parent/enquiry PII in localStorage)
+function loadLocalPublicCms(): Partial<SchoolDatabaseSnapshot> {
+  if (typeof window === 'undefined') return {};
   try {
     const raw = window.localStorage.getItem(PREVIEW_CONTENT_STORAGE_KEY);
-    if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<SchoolDatabaseSnapshot>;
-    return {
-      ...base,
-      settings: parsed.settings ? { ...base.settings, ...parsed.settings } : base.settings,
-      principal: parsed.principal ? { ...base.principal, ...parsed.principal } : base.principal,
-      programmes: Array.isArray(parsed.programmes) && parsed.programmes.length ? parsed.programmes : base.programmes,
-      facilities: Array.isArray(parsed.facilities) && parsed.facilities.length ? parsed.facilities : base.facilities,
-      events: Array.isArray(parsed.events) ? parsed.events : base.events,
-      announcements: Array.isArray(parsed.announcements) ? parsed.announcements : base.announcements,
-      galleryCategories:
-        Array.isArray(parsed.galleryCategories) && parsed.galleryCategories.length
-          ? parsed.galleryCategories
-          : base.galleryCategories,
-      galleryImages: Array.isArray(parsed.galleryImages) ? parsed.galleryImages : base.galleryImages,
-      disclosures: Array.isArray(parsed.disclosures) && parsed.disclosures.length ? parsed.disclosures : base.disclosures,
-      calendar: Array.isArray(parsed.calendar) ? parsed.calendar : base.calendar,
-      // Enquiries never stored in unauthenticated localStorage
-      admissionEnquiries: [],
-      contactEnquiries: [],
-    };
+    if (!raw) return {};
+    return JSON.parse(raw) as Partial<SchoolDatabaseSnapshot>;
   } catch {
-    return base;
+    return {};
   }
 }
 
-function saveLocalContentSnapshot(snapshot: SchoolDatabaseSnapshot): void {
+function saveLocalPublicCms(snapshot: SchoolDatabaseSnapshot): void {
   if (typeof window === 'undefined') return;
   try {
-    const safeSnapshot: Partial<SchoolDatabaseSnapshot> = {
+    const safePublic: Partial<SchoolDatabaseSnapshot> = {
       settings: snapshot.settings,
       principal: snapshot.principal,
       programmes: snapshot.programmes,
@@ -68,18 +72,20 @@ function saveLocalContentSnapshot(snapshot: SchoolDatabaseSnapshot): void {
       announcements: snapshot.announcements,
       galleryCategories: snapshot.galleryCategories,
       galleryImages: snapshot.galleryImages,
+      faculty: snapshot.faculty,
+      testimonials: snapshot.testimonials,
+      achievements: snapshot.achievements,
       disclosures: snapshot.disclosures,
       calendar: snapshot.calendar,
     };
-    window.localStorage.setItem(PREVIEW_CONTENT_STORAGE_KEY, JSON.stringify(safeSnapshot));
+    window.localStorage.setItem(PREVIEW_CONTENT_STORAGE_KEY, JSON.stringify(safePublic));
   } catch {
     // Ignore storage quota errors
   }
 }
 
-// In-memory store for preview enquiries (never exposed publicly)
-let inMemoryAdmissionEnquiries: AdmissionEnquiry[] = [];
-let inMemoryContactEnquiries: ContactEnquiry[] = [];
+let inMemoryAdmissionEnquiries: AdmissionEnquiry[] = clone(INITIAL_SCHOOL_DATA.admissionEnquiries);
+let inMemoryContactEnquiries: ContactEnquiry[] = clone(INITIAL_SCHOOL_DATA.contactEnquiries);
 
 export function sanitizeUrl(url: string): string {
   const trimmed = url.trim();
@@ -96,13 +102,40 @@ export function sanitizeUrl(url: string): string {
   }
 }
 
+export function exportCsvReport(filename: string, headers: string[], rows: Array<Array<string | number>>): void {
+  const escapeCell = (val: string | number) => {
+    const str = String(val ?? '');
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 export const schoolRepository = {
   async fetchPublicSnapshot(): Promise<SchoolDatabaseSnapshot> {
+    const base = clone(INITIAL_SCHOOL_DATA);
     if (!isSupabaseConfigured || !supabase) {
-      return loadLocalContentSnapshot();
+      const saved = loadLocalPublicCms();
+      return {
+        ...base,
+        ...saved,
+        settings: saved.settings ? { ...base.settings, ...saved.settings } : base.settings,
+        principal: saved.principal ? { ...base.principal, ...saved.principal } : base.principal,
+        admissionEnquiries: inMemoryAdmissionEnquiries,
+        contactEnquiries: inMemoryContactEnquiries,
+      };
     }
-
-    const fallback = clone(INITIAL_SCHOOL_DATA);
 
     const [
       settingsRes,
@@ -113,6 +146,9 @@ export const schoolRepository = {
       announcementsRes,
       galleryCatsRes,
       galleryImgsRes,
+      facultyRes,
+      testimonialsRes,
+      achievementsRes,
       disclosuresRes,
       calendarRes,
     ] = await Promise.all([
@@ -127,42 +163,150 @@ export const schoolRepository = {
         .order('is_pinned', { ascending: false })
         .order('published_at', { ascending: false }),
       supabase.from('gallery_categories').select('*').order('display_order', { ascending: true }),
-      supabase.from('gallery_images').select('*').order('display_order', { ascending: true }),
+      supabase.from('gallery').select('*').order('display_order', { ascending: true }),
+      supabase.from('faculty_profiles').select('*').order('display_order', { ascending: true }),
+      supabase.from('testimonials').select('*'),
+      supabase.from('achievements').select('*'),
       supabase.from('disclosure_documents').select('*').order('display_order', { ascending: true }),
       supabase.from('academic_calendar').select('*').order('event_date', { ascending: true }),
     ]);
 
     return {
-      settings: (settingsRes.data as SchoolSettings | null) || fallback.settings,
-      principal: (principalRes.data as PrincipalMessage | null) || fallback.principal,
+      ...base,
+      settings: (settingsRes.data as SchoolSettings | null) || base.settings,
+      principal: (principalRes.data as PrincipalMessage | null) || base.principal,
       programmes:
         programmesRes.data && programmesRes.data.length > 0
           ? (programmesRes.data as AcademicProgramme[])
-          : fallback.programmes,
+          : base.programmes,
       facilities:
         facilitiesRes.data && facilitiesRes.data.length > 0
           ? (facilitiesRes.data as Facility[])
-          : fallback.facilities,
-      events: (eventsRes.data as SchoolEvent[] | null) || fallback.events,
-      announcements: (announcementsRes.data as Announcement[] | null) || fallback.announcements,
+          : base.facilities,
+      events: (eventsRes.data as SchoolEvent[] | null) || base.events,
+      announcements: (announcementsRes.data as Announcement[] | null) || base.announcements,
       galleryCategories:
         galleryCatsRes.data && galleryCatsRes.data.length > 0
           ? galleryCatsRes.data
-          : fallback.galleryCategories,
+          : base.galleryCategories,
       galleryImages:
         galleryImgsRes.data && galleryImgsRes.data.length > 0
           ? (galleryImgsRes.data as GalleryImage[])
-          : fallback.galleryImages,
+          : base.galleryImages,
+      faculty:
+        facultyRes.data && facultyRes.data.length > 0
+          ? (facultyRes.data as FacultyProfile[])
+          : base.faculty,
+      testimonials:
+        testimonialsRes.data && testimonialsRes.data.length > 0
+          ? (testimonialsRes.data as TestimonialItem[])
+          : base.testimonials,
+      achievements:
+        achievementsRes.data && achievementsRes.data.length > 0
+          ? (achievementsRes.data as AchievementItem[])
+          : base.achievements,
       disclosures:
         disclosuresRes.data && disclosuresRes.data.length > 0
           ? (disclosuresRes.data as DisclosureDocument[])
-          : fallback.disclosures,
+          : base.disclosures,
       calendar:
         calendarRes.data && calendarRes.data.length > 0
           ? (calendarRes.data as AcademicCalendarItem[])
-          : fallback.calendar,
-      admissionEnquiries: [],
-      contactEnquiries: [],
+          : base.calendar,
+    };
+  },
+
+  async fetchAuthenticatedErpSnapshot(
+    role: UserRole,
+    currentSnapshot: SchoolDatabaseSnapshot
+  ): Promise<Partial<SchoolDatabaseSnapshot>> {
+    if (!isSupabaseConfigured || !supabase) {
+      return {};
+    }
+
+    const [
+      classesRes,
+      sectionsRes,
+      subjectsRes,
+      studentsRes,
+      teachersRes,
+      parentsRes,
+      studentParentsRes,
+      teacherAssignmentsRes,
+      timetableRes,
+      attendanceRes,
+      homeworkRes,
+      submissionsRes,
+      materialsRes,
+      examsRes,
+      examSchedulesRes,
+      marksRes,
+      feeStructuresRes,
+      feeRecordsRes,
+      feePaymentsRes,
+      messagesRes,
+      notificationsRes,
+      auditRes,
+    ] = await Promise.all([
+      supabase.from('classes').select('*').order('display_order', { ascending: true }),
+      supabase.from('sections').select('*'),
+      supabase.from('subjects').select('*'),
+      supabase.from('students').select('*'),
+      supabase.from('teachers').select('*'),
+      supabase.from('parents').select('*'),
+      supabase.from('student_parents').select('*'),
+      supabase.from('teacher_assignments').select('*'),
+      supabase.from('timetable').select('*').order('period_number', { ascending: true }),
+      supabase.from('attendance').select('*').order('date', { ascending: false }),
+      supabase.from('homework').select('*').order('due_date', { ascending: true }),
+      supabase.from('homework_submissions').select('*'),
+      supabase.from('study_materials').select('*').order('created_at', { ascending: false }),
+      supabase.from('examinations').select('*').order('start_date', { ascending: false }),
+      supabase.from('exam_subjects').select('*').order('exam_date', { ascending: true }),
+      supabase.from('marks').select('*'),
+      supabase.from('fee_structures').select('*'),
+      supabase.from('fee_records').select('*'),
+      supabase.from('fee_payments').select('*').order('paid_at', { ascending: false }),
+      supabase.from('messages').select('*').order('created_at', { ascending: false }),
+      supabase.from('notifications').select('*').order('created_at', { ascending: false }),
+      role === 'admin'
+        ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50)
+        : Promise.resolve({ data: currentSnapshot.auditLogs }),
+    ]);
+
+    return {
+      classes: (classesRes.data as SchoolClass[] | null) || currentSnapshot.classes,
+      sections: (sectionsRes.data as SchoolSection[] | null) || currentSnapshot.sections,
+      subjects: (subjectsRes.data as SubjectItem[] | null) || currentSnapshot.subjects,
+      students: (studentsRes.data as StudentRecord[] | null) || currentSnapshot.students,
+      teachers: (teachersRes.data as TeacherRecord[] | null) || currentSnapshot.teachers,
+      parents: (parentsRes.data as ParentRecord[] | null) || currentSnapshot.parents,
+      studentParents:
+        (studentParentsRes.data as StudentParentLink[] | null) || currentSnapshot.studentParents,
+      teacherAssignments:
+        (teacherAssignmentsRes.data as TeacherAssignment[] | null) ||
+        currentSnapshot.teacherAssignments,
+      timetable: (timetableRes.data as TimetableSlot[] | null) || currentSnapshot.timetable,
+      attendance: (attendanceRes.data as AttendanceRecord[] | null) || currentSnapshot.attendance,
+      homework: (homeworkRes.data as HomeworkItem[] | null) || currentSnapshot.homework,
+      homeworkSubmissions:
+        (submissionsRes.data as HomeworkSubmission[] | null) ||
+        currentSnapshot.homeworkSubmissions,
+      studyMaterials:
+        (materialsRes.data as StudyMaterialItem[] | null) || currentSnapshot.studyMaterials,
+      examinations:
+        (examsRes.data as ExaminationItem[] | null) || currentSnapshot.examinations,
+      examSchedules:
+        (examSchedulesRes.data as ExamScheduleItem[] | null) || currentSnapshot.examSchedules,
+      marks: (marksRes.data as MarkRecord[] | null) || currentSnapshot.marks,
+      feeStructures:
+        (feeStructuresRes.data as FeeStructure[] | null) || currentSnapshot.feeStructures,
+      feeRecords: (feeRecordsRes.data as FeeRecord[] | null) || currentSnapshot.feeRecords,
+      feePayments: (feePaymentsRes.data as FeePayment[] | null) || currentSnapshot.feePayments,
+      messages: (messagesRes.data as PortalMessage[] | null) || currentSnapshot.messages,
+      notifications:
+        (notificationsRes.data as NotificationItem[] | null) || currentSnapshot.notifications,
+      auditLogs: (auditRes.data as AuditLogItem[] | null) || currentSnapshot.auditLogs,
     };
   },
 
@@ -239,10 +383,7 @@ export const schoolRepository = {
     }
 
     const { error } = await supabase.from('admission_enquiries').insert([payload]);
-    if (error) {
-      throw new Error(error.message || 'Could not submit admission enquiry.');
-    }
-
+    if (error) throw new Error(error.message || 'Could not submit admission enquiry.');
     return { ok: true, referenceId: `ADM-${Date.now().toString().slice(-6)}` };
   },
 
@@ -286,76 +427,43 @@ export const schoolRepository = {
     }
 
     const { error } = await supabase.from('contact_enquiries').insert([payload]);
-    if (error) {
-      throw new Error(error.message || 'Could not submit contact enquiry.');
-    }
-
+    if (error) throw new Error(error.message || 'Could not submit contact enquiry.');
     return { ok: true, referenceId: `CON-${Date.now().toString().slice(-6)}` };
+  },
+
+  persistPublicCms(snapshot: SchoolDatabaseSnapshot): void {
+    if (!isSupabaseConfigured) {
+      saveLocalPublicCms(snapshot);
+    }
   },
 
   async updateSettings(next: SchoolSettings): Promise<SchoolSettings> {
     const updated = { ...next, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      snap.settings = updated;
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
-    const { data, error } = await supabase
-      .from('school_settings')
-      .upsert(updated)
-      .select()
-      .single();
+    if (!isSupabaseConfigured || !supabase) return updated;
+    const { data, error } = await supabase.from('school_settings').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as SchoolSettings;
   },
 
   async updatePrincipal(next: PrincipalMessage): Promise<PrincipalMessage> {
     const updated = { ...next, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      snap.principal = updated;
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
-    const { data, error } = await supabase
-      .from('principal_messages')
-      .upsert(updated)
-      .select()
-      .single();
+    if (!isSupabaseConfigured || !supabase) return updated;
+    const { data, error } = await supabase.from('principal_messages').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as PrincipalMessage;
   },
 
   async upsertProgramme(prog: AcademicProgramme): Promise<AcademicProgramme> {
     const updated = { ...prog, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      const idx = snap.programmes.findIndex((p) => p.id === prog.id);
-      if (idx >= 0) snap.programmes[idx] = updated;
-      else snap.programmes.push(updated);
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
-    const { data, error } = await supabase
-      .from('academic_programmes')
-      .upsert(updated)
-      .select()
-      .single();
+    if (!isSupabaseConfigured || !supabase) return updated;
+    const { data, error } = await supabase.from('academic_programmes').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as AcademicProgramme;
   },
 
   async upsertFacility(fac: Facility): Promise<Facility> {
     const updated = { ...fac, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      const idx = snap.facilities.findIndex((f) => f.id === fac.id);
-      if (idx >= 0) snap.facilities[idx] = updated;
-      else snap.facilities.push(updated);
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
+    if (!isSupabaseConfigured || !supabase) return updated;
     const { data, error } = await supabase.from('facilities').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as Facility;
@@ -363,104 +471,49 @@ export const schoolRepository = {
 
   async upsertAnnouncement(item: Announcement): Promise<Announcement> {
     const updated = { ...item, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      const idx = snap.announcements.findIndex((a) => a.id === item.id);
-      if (idx >= 0) snap.announcements[idx] = updated;
-      else snap.announcements.unshift(updated);
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
-    const { data, error } = await supabase
-      .from('announcements')
-      .upsert(updated)
-      .select()
-      .single();
+    if (!isSupabaseConfigured || !supabase) return updated;
+    const { data, error } = await supabase.from('announcements').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as Announcement;
   },
 
   async deleteAnnouncement(id: string): Promise<void> {
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      snap.announcements = snap.announcements.filter((a) => a.id !== id);
-      saveLocalContentSnapshot(snap);
-      return;
-    }
+    if (!isSupabaseConfigured || !supabase) return;
     const { error } = await supabase.from('announcements').delete().eq('id', id);
     if (error) throw new Error(error.message);
   },
 
   async upsertEvent(item: SchoolEvent): Promise<SchoolEvent> {
     const updated = { ...item, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      const idx = snap.events.findIndex((e) => e.id === item.id);
-      if (idx >= 0) snap.events[idx] = updated;
-      else snap.events.unshift(updated);
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
+    if (!isSupabaseConfigured || !supabase) return updated;
     const { data, error } = await supabase.from('events').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as SchoolEvent;
   },
 
   async deleteEvent(id: string): Promise<void> {
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      snap.events = snap.events.filter((e) => e.id !== id);
-      saveLocalContentSnapshot(snap);
-      return;
-    }
+    if (!isSupabaseConfigured || !supabase) return;
     const { error } = await supabase.from('events').delete().eq('id', id);
     if (error) throw new Error(error.message);
   },
 
   async upsertGalleryImage(item: GalleryImage): Promise<GalleryImage> {
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      const idx = snap.galleryImages.findIndex((g) => g.id === item.id);
-      if (idx >= 0) snap.galleryImages[idx] = item;
-      else snap.galleryImages.unshift(item);
-      saveLocalContentSnapshot(snap);
-      return item;
-    }
-    const { data, error } = await supabase
-      .from('gallery_images')
-      .upsert(item)
-      .select()
-      .single();
+    if (!isSupabaseConfigured || !supabase) return item;
+    const { data, error } = await supabase.from('gallery').upsert(item).select().single();
     if (error) throw new Error(error.message);
     return data as GalleryImage;
   },
 
   async deleteGalleryImage(id: string): Promise<void> {
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      snap.galleryImages = snap.galleryImages.filter((g) => g.id !== id);
-      saveLocalContentSnapshot(snap);
-      return;
-    }
-    const { error } = await supabase.from('gallery_images').delete().eq('id', id);
+    if (!isSupabaseConfigured || !supabase) return;
+    const { error } = await supabase.from('gallery').delete().eq('id', id);
     if (error) throw new Error(error.message);
   },
 
   async upsertDisclosure(doc: DisclosureDocument): Promise<DisclosureDocument> {
     const updated = { ...doc, updated_at: new Date().toISOString() };
-    if (!isSupabaseConfigured || !supabase) {
-      const snap = loadLocalContentSnapshot();
-      const idx = snap.disclosures.findIndex((d) => d.id === doc.id);
-      if (idx >= 0) snap.disclosures[idx] = updated;
-      else snap.disclosures.push(updated);
-      saveLocalContentSnapshot(snap);
-      return updated;
-    }
-    const { data, error } = await supabase
-      .from('disclosure_documents')
-      .upsert(updated)
-      .select()
-      .single();
+    if (!isSupabaseConfigured || !supabase) return updated;
+    const { data, error } = await supabase.from('disclosure_documents').upsert(updated).select().single();
     if (error) throw new Error(error.message);
     return data as DisclosureDocument;
   },
@@ -501,28 +554,41 @@ export const schoolRepository = {
     if (error) throw new Error(error.message);
   },
 
+  // Generic Supabase table upsert helper for ERP entities
+  async syncTableUpsert<T extends Record<string, unknown>>(table: string, record: T): Promise<void> {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { error } = await supabase.from(table).upsert(record);
+    if (error) throw new Error(error.message);
+  },
+
+  async syncTableDelete(table: string, id: string): Promise<void> {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+
   async uploadFile(
-    bucket: 'school-media' | 'disclosure-docs',
+    bucket: 'school-media' | 'disclosure-docs' | 'academic-materials',
     file: File
   ): Promise<string> {
     if (bucket === 'school-media') {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         throw new Error('Only JPG, PNG, or WebP images are permitted.');
       }
-      if (file.size > 5 * 1024 * 1024) {
-        throw new Error('Image must be 5 MB or smaller.');
-      }
-    } else {
+      if (file.size > 5 * 1024 * 1024) throw new Error('Image must be 5 MB or smaller.');
+    } else if (bucket === 'disclosure-docs') {
       if (file.type !== 'application/pdf') {
         throw new Error('Only PDF documents are permitted for disclosures.');
       }
-      if (file.size > 10 * 1024 * 1024) {
-        throw new Error('PDF document must be 10 MB or smaller.');
+      if (file.size > 10 * 1024 * 1024) throw new Error('PDF document must be 10 MB or smaller.');
+    } else {
+      if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
+        throw new Error('Only PDF, JPG, or PNG files are permitted.');
       }
+      if (file.size > 15 * 1024 * 1024) throw new Error('File must be 15 MB or smaller.');
     }
 
     if (!isSupabaseConfigured || !supabase) {
-      // Local preview fallback: convert to data URL for immediate session inspection
       return await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));

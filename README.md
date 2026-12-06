@@ -1,8 +1,8 @@
-# Royal International School — Web Platform
+# Royal International School — Website & Unified 4-Portal ERP Platform
 
-Production-ready institutional web platform and Content Management System for **Royal International School**, Kotla Vihar Phase II, Baprola, Tilangpur Kotla, New Delhi – 110043, India (CBSE Affiliation No. `2730806`, Delhi DOE School ID `1617241`).
+Production-ready institutional website and integrated 4-portal School Management System (Administrator, Teacher, Parent, Student) for **Royal International School**, Kotla Vihar Phase II, Baprola, Tilangpur Kotla, New Delhi – 110043, India (CBSE Affiliation No. `2730806`, Delhi DOE School ID `1617241`).
 
-Built with **React**, **TypeScript**, **Vite**, **Tailwind CSS**, **React Router**, and **Supabase** (PostgreSQL, Auth, Storage), engineered for **Vercel** deployment.
+Built with **React**, **TypeScript**, **Vite**, **Tailwind CSS**, **Framer Motion (`motion/react`)**, **React Router**, and **Supabase** (PostgreSQL, Auth, Row Level Security, Storage), configured for **Vercel** deployment.
 
 ---
 
@@ -23,41 +23,50 @@ Open `http://localhost:3000`.
 ## 2. Supabase Database & Storage Setup
 
 1. Create a new project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** in your Supabase dashboard.
-3. Copy the entire contents of `supabase/schema.sql` and run it. This creates:
-   - All 13 tables (`profiles`, `school_settings`, `academic_programmes`, `facilities`, `events`, `announcements`, `gallery_categories`, `gallery_images`, `admission_enquiries`, `contact_enquiries`, `disclosure_documents`, `principal_messages`, `academic_calendar`)
-   - Row Level Security (RLS) policies ensuring public visitors can read published content and submit enquiries without reading private student/parent data
-   - Storage buckets `school-media` (images up to 5 MB) and `disclosure-docs` (PDFs up to 10 MB)
-4. Navigate to **Project Settings -> API** and copy:
-   - `Project URL` -> `VITE_SUPABASE_URL`
-   - `anon public key` -> `VITE_SUPABASE_ANON_KEY`
+2. Open the **SQL Editor** in your Supabase dashboard and run the complete `supabase/schema.sql` file. This creates:
+   - **Public Website CMS tables**: `school_settings`, `principal_messages`, `academic_programmes`, `facilities`, `events`, `announcements`, `gallery_categories`, `gallery_images`, `faculty_profiles`, `testimonials`, `achievements`, `disclosure_documents`, `academic_calendar`, `admission_enquiries`, `contact_enquiries`
+   - **Central School ERP tables**: `profiles`, `classes`, `sections`, `subjects`, `students`, `teachers`, `parents`, `student_parents`, `teacher_assignments`, `timetable`, `attendance`, `homework`, `homework_submissions`, `study_materials`, `examinations`, `exam_subjects`, `marks`, `fee_structures`, `fee_records`, `fee_payments`, `messages`, `notifications`, `audit_logs`
+   - **Strict Role-Based Row Level Security (RLS)** helper functions (`current_user_role()`, `is_teacher_for_section()`, `is_parent_of_student()`, `is_student_self()`) and policies across all tables
+   - **Storage Buckets**: `school-media` (public images, 5 MB), `disclosure-docs` (public PDFs, 10 MB), and `academic-materials` (authenticated study materials & assignments, 15 MB)
+3. Copy `Project URL` and `anon public key` from **Project Settings -> API** into `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
-Never expose the Supabase `service_role` key in frontend code or `VITE_*` variables.
+Never expose the Supabase `service_role` key in client-side code or `VITE_*` variables.
 
 ---
 
-## 3. Admin Account Creation
+## 3. Provisioning Admin, Teacher, Parent & Student Accounts
 
-1. In Supabase Dashboard, go to **Authentication -> Users -> Add user** and create the school administrator account (email + strong password).
-2. Copy the created user's UUID from `auth.users`, then run in the SQL Editor:
+1. In Supabase Dashboard -> **Authentication -> Users -> Add user**, create user accounts for school staff, parents, and students.
+2. Link each Auth UUID in `public.profiles` and the corresponding ERP profile table:
 
 ```sql
+-- 1. Administrator
 insert into public.profiles (id, email, full_name, role)
-values (
-  '<AUTH_USER_UUID>',
-  'admin@royalinternationalschooldelhi.in',
-  'School Administrator',
-  'admin'
-);
+values ('<ADMIN_UUID>', 'admin@royalinternationalschooldelhi.in', 'School Administrator', 'admin');
+
+-- 2. Teacher
+insert into public.profiles (id, email, full_name, role)
+values ('<TEACHER_UUID>', 'teacher@royalinternationalschooldelhi.in', 'Ananya Sharma', 'teacher');
+update public.teachers set user_id = '<TEACHER_UUID>' where email = 'teacher@royalinternationalschooldelhi.in';
+
+-- 3. Parent
+insert into public.profiles (id, email, full_name, role)
+values ('<PARENT_UUID>', 'parent@royalinternationalschooldelhi.in', 'Sunita Kapoor', 'parent');
+update public.parents set user_id = '<PARENT_UUID>' where email = 'parent@royalinternationalschooldelhi.in';
+
+-- 4. Student
+insert into public.profiles (id, email, full_name, role)
+values ('<STUDENT_UUID>', 'student@royalinternationalschooldelhi.in', 'Aryan Kapoor', 'student');
+update public.students set user_id = '<STUDENT_UUID>' where email = 'student@royalinternationalschooldelhi.in';
 ```
 
-3. Visit `/admin` on your deployed site and sign in with that administrator email and password.
+3. Visit `/login` and choose the corresponding portal (`admin`, `teacher`, `parent`, or `student`).
 
 ---
 
 ## 4. Environment Variables
 
-Create `.env.local` for local development (or set these in **Vercel -> Project Settings -> Environment Variables**):
+Set these in `.env.local` locally and in **Vercel -> Project Settings -> Environment Variables**:
 
 ```env
 VITE_SUPABASE_URL=https://your-project-ref.supabase.co
@@ -65,27 +74,21 @@ VITE_SUPABASE_ANON_KEY=your-anon-public-key
 VITE_SITE_URL=https://royalinternationalschooldelhi.in
 ```
 
----
-
-## 5. GitHub & Vercel Deployment
-
-1. Push your repository to GitHub:
-   ```bash
-   git add .
-   git commit -m "Initial Royal International School production platform"
-   git push origin main
-   ```
-2. Log in to [vercel.com](https://vercel.com) and click **Add New -> Project**.
-3. Import your GitHub repository.
-4. Vercel automatically detects Vite (`npm run build`, output directory `dist`). `vercel.json` handles SPA client-side routing rewrites and security headers.
-5. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` in Vercel Environment Variables.
-6. Click **Deploy**.
+When `VITE_SUPABASE_URL` is omitted during preview/testing, the platform enters **Sample Data — Preview Mode**, allowing interactive testing of live synchronization across all 4 portals.
 
 ---
 
-## 6. Production Verification Checklist
+## 5. Vercel Deployment
 
-- [ ] Verify `school_settings`, `principal_messages`, `academic_programmes`, and `facilities` confirmation toggles in `/admin` before publishing unconfirmed items.
-- [ ] Upload official CBSE certificates and safety documents (PDF) under `/admin` -> Mandatory Public Disclosures.
-- [ ] Submit a test Admissions Enquiry and verify it appears under `/admin` -> Enquiries and is inaccessible to unauthenticated users.
-- [ ] Confirm phone (`9899108506`), email (`rylintlschool@gmail.com`), and office hours with school management prior to public launch.
+1. Push to GitHub (`main` branch).
+2. Import the repository in [vercel.com](https://vercel.com) (`npm run build`, output directory `dist`).
+3. Configure the environment variables above and deploy. `vercel.json` handles SPA rewrites and security headers (`nosniff`, strict referrer policy, permissions policy).
+
+---
+
+## 6. Verification Checklist Before Launch
+
+- [ ] Replace all records labeled **Sample Profile** / **Sample Record** / **Configurable Placeholder** with verified school management records in `/portal/admin`.
+- [ ] Confirm phone (`9899108506`), email (`rylintlschool@gmail.com`), fee structures, and office timings with school management.
+- [ ] Upload official CBSE & safety PDFs under Mandatory Public Disclosures.
+- [ ] Verify RLS isolation by signing into separate `teacher`, `parent`, and `student` accounts on `/login`.

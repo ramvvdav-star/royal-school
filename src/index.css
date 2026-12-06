@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 @theme {
+  --color-royal: #0F294A;
+  --color-royal-deep: #091B33;
+  --color-royal-light: #1B4170;
   --color-forest: #183F35;
-  --color-forest-deep: #112D26;
   --color-navy: #192B43;
   --color-gold: #D4AD60;
   --color-gold-muted: #B68F43;
-  --color-ivory: #F6F4EC;
-  --color-ivory-deep: #ECE8DA;
-  --color-charcoal: #252A29;
-  --color-ink-muted: #525957;
+  --color-ivory: #F7F6F1;
+  --color-ivory-deep: #ECE9DF;
+  --color-charcoal: #1E242B;
+  --color-ink-muted: #525B66;
 
   --font-serif: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
@@ -24,6 +26,10 @@
     scroll-behavior: smooth;
   }
 
+  body {
+    overflow-x: hidden;
+  }
+
   h1, h2, h3, h4, .font-editorial {
     font-family: var(--font-serif);
     text-wrap: balance;
@@ -32,6 +38,15 @@
   :focus-visible {
     outline: 2px solid #D4AD60;
     outline-offset: 2px;
+  }
+}
+
+@media print {
+  aside, header, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
   }
 }
 

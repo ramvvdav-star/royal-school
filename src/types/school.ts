@@ -1,5 +1,8 @@
 export type PublishStatus = 'published' | 'draft';
 export type EnquiryStatus = 'New' | 'Contacted' | 'In progress' | 'Closed';
+export type UserRole = 'admin' | 'teacher' | 'parent' | 'student';
+export type AttendanceStatus = 'Present' | 'Absent' | 'Late';
+export type FeeStatus = 'Paid' | 'Pending' | 'Partial' | 'Overdue';
 
 export interface SocialLinks {
   facebook: string;
@@ -32,6 +35,7 @@ export interface HomeSectionContent {
   }>;
   admissionsCtaHeading: string;
   admissionsCtaDescription: string;
+  admissionsOpenBanner: string;
 }
 
 export interface VisionMissionContent {
@@ -174,6 +178,9 @@ export interface Announcement {
   pdf_url: string;
   pdf_label: string;
   is_pinned: boolean;
+  is_emergency?: boolean;
+  target_role?: UserRole | 'all';
+  target_class_id?: string | null;
   status: PublishStatus;
   created_at: string;
   updated_at: string;
@@ -199,6 +206,38 @@ export interface GalleryImage {
   display_order: number;
   status: PublishStatus;
   created_at: string;
+}
+
+export interface FacultyProfile {
+  id: string;
+  name: string;
+  designation: string;
+  department: string;
+  qualification: string;
+  bio: string;
+  photo_url: string;
+  is_sample: boolean;
+  display_order: number;
+  status: PublishStatus;
+}
+
+export interface TestimonialItem {
+  id: string;
+  author_name: string;
+  role_label: string;
+  quote: string;
+  is_sample: boolean;
+  status: PublishStatus;
+}
+
+export interface AchievementItem {
+  id: string;
+  title: string;
+  category: string;
+  year: string;
+  description: string;
+  is_sample: boolean;
+  status: PublishStatus;
 }
 
 export interface AdmissionEnquiry {
@@ -271,6 +310,271 @@ export interface AcademicCalendarItem {
   created_at: string;
 }
 
+// ============================================================================
+// SCHOOL ERP ENTITIES (4 PORTALS + CENTRAL DATABASE)
+// ============================================================================
+
+export interface SchoolClass {
+  id: string;
+  name: string;
+  academic_year: string;
+  display_order: number;
+}
+
+export interface SchoolSection {
+  id: string;
+  class_id: string;
+  name: string;
+  class_teacher_id: string | null;
+  room_number: string;
+}
+
+export interface SubjectItem {
+  id: string;
+  name: string;
+  code: string;
+  class_id: string;
+}
+
+export interface StudentRecord {
+  id: string;
+  user_id: string | null;
+  admission_number: string;
+  full_name: string;
+  date_of_birth: string;
+  gender: string;
+  class_id: string;
+  section_id: string;
+  roll_number: string;
+  guardian_name: string;
+  phone: string;
+  email: string;
+  address: string;
+  blood_group: string;
+  photo_url: string;
+  documents: Array<{ title: string; url: string }>;
+  is_active: boolean;
+  is_sample: boolean;
+  created_at: string;
+}
+
+export interface TeacherRecord {
+  id: string;
+  user_id: string | null;
+  employee_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  designation: string;
+  qualification: string;
+  subjects: string[];
+  can_edit_attendance: boolean;
+  can_message_parents: boolean;
+  attendance_status_today: AttendanceStatus;
+  is_active: boolean;
+  is_sample: boolean;
+}
+
+export interface ParentRecord {
+  id: string;
+  user_id: string | null;
+  full_name: string;
+  email: string;
+  phone: string;
+  occupation: string;
+  address: string;
+  can_message_teachers: boolean;
+  is_active: boolean;
+  is_sample: boolean;
+}
+
+export interface StudentParentLink {
+  id: string;
+  student_id: string;
+  parent_id: string;
+  relationship: string;
+}
+
+export interface TeacherAssignment {
+  id: string;
+  teacher_id: string;
+  class_id: string;
+  section_id: string;
+  subject_id: string;
+  is_class_teacher: boolean;
+}
+
+export interface TimetableSlot {
+  id: string;
+  class_id: string;
+  section_id: string;
+  day_of_week: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
+  period_number: number;
+  time_range: string;
+  subject_id: string;
+  teacher_id: string;
+  room: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  student_id: string;
+  class_id: string;
+  section_id: string;
+  date: string;
+  status: AttendanceStatus;
+  remarks: string;
+  marked_by_teacher_id: string | null;
+}
+
+export interface HomeworkItem {
+  id: string;
+  class_id: string;
+  section_id: string;
+  subject_id: string;
+  teacher_id: string;
+  title: string;
+  instructions: string;
+  due_date: string;
+  attachment_url: string;
+  attachment_name: string;
+  created_at: string;
+}
+
+export interface HomeworkSubmission {
+  id: string;
+  homework_id: string;
+  student_id: string;
+  submission_text: string;
+  attachment_url: string;
+  submitted_at: string;
+  marks_obtained: number | null;
+  max_marks: number;
+  teacher_feedback: string;
+  status: 'Submitted' | 'Graded';
+}
+
+export interface StudyMaterialItem {
+  id: string;
+  class_id: string;
+  section_id: string | null;
+  subject_id: string;
+  teacher_id: string;
+  title: string;
+  description: string;
+  material_type: 'Notes' | 'PDF' | 'Worksheet' | 'Reference';
+  file_url: string;
+  file_name: string;
+  created_at: string;
+}
+
+export interface ExaminationItem {
+  id: string;
+  name: string;
+  academic_year: string;
+  start_date: string;
+  end_date: string;
+  is_published: boolean;
+}
+
+export interface ExamScheduleItem {
+  id: string;
+  examination_id: string;
+  class_id: string;
+  subject_id: string;
+  exam_date: string;
+  time_slot: string;
+  max_marks: number;
+  room: string;
+  invigilator_teacher_id: string | null;
+}
+
+export interface MarkRecord {
+  id: string;
+  examination_id: string;
+  student_id: string;
+  subject_id: string;
+  marks_obtained: number;
+  max_marks: number;
+  remarks: string;
+}
+
+export interface FeeStructure {
+  id: string;
+  class_id: string;
+  title: string;
+  tuition_fee: number;
+  transport_fee: number;
+  other_charges: number;
+  frequency: 'Quarterly' | 'Monthly' | 'Annual';
+  due_day: string;
+}
+
+export interface FeeRecord {
+  id: string;
+  student_id: string;
+  fee_structure_id: string;
+  term_label: string;
+  amount_due: number;
+  discount_amount: number;
+  amount_paid: number;
+  due_date: string;
+  status: FeeStatus;
+}
+
+export interface FeePayment {
+  id: string;
+  fee_record_id: string;
+  student_id: string;
+  receipt_number: string;
+  amount: number;
+  payment_method: 'Online' | 'Bank Transfer' | 'Cheque' | 'Cash Office';
+  paid_at: string;
+}
+
+export interface PortalMessage {
+  id: string;
+  sender_name: string;
+  sender_role: UserRole;
+  recipient_role: UserRole | 'all';
+  recipient_id: string | null;
+  student_id: string | null;
+  subject: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  target_role: UserRole | 'all';
+  target_user_id: string | null;
+  category:
+    | 'Homework'
+    | 'Attendance'
+    | 'Examination'
+    | 'Results'
+    | 'Fees'
+    | 'Notice'
+    | 'Event'
+    | 'Teacher';
+  title: string;
+  body: string;
+  link: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  actor_email: string;
+  actor_role: UserRole;
+  action: string;
+  entity_type: string;
+  details: string;
+  created_at: string;
+}
+
 export interface SchoolDatabaseSnapshot {
   settings: SchoolSettings;
   principal: PrincipalMessage;
@@ -280,8 +584,34 @@ export interface SchoolDatabaseSnapshot {
   announcements: Announcement[];
   galleryCategories: GalleryCategory[];
   galleryImages: GalleryImage[];
+  faculty: FacultyProfile[];
+  testimonials: TestimonialItem[];
+  achievements: AchievementItem[];
   disclosures: DisclosureDocument[];
   calendar: AcademicCalendarItem[];
   admissionEnquiries: AdmissionEnquiry[];
   contactEnquiries: ContactEnquiry[];
+  // ERP Central Data
+  classes: SchoolClass[];
+  sections: SchoolSection[];
+  subjects: SubjectItem[];
+  students: StudentRecord[];
+  teachers: TeacherRecord[];
+  parents: ParentRecord[];
+  studentParents: StudentParentLink[];
+  teacherAssignments: TeacherAssignment[];
+  timetable: TimetableSlot[];
+  attendance: AttendanceRecord[];
+  homework: HomeworkItem[];
+  homeworkSubmissions: HomeworkSubmission[];
+  studyMaterials: StudyMaterialItem[];
+  examinations: ExaminationItem[];
+  examSchedules: ExamScheduleItem[];
+  marks: MarkRecord[];
+  feeStructures: FeeStructure[];
+  feeRecords: FeeRecord[];
+  feePayments: FeePayment[];
+  messages: PortalMessage[];
+  notifications: NotificationItem[];
+  auditLogs: AuditLogItem[];
 }

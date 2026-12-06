@@ -21,10 +21,10 @@ export const PrivacyPolicyPage: React.FC = () => {
         breadcrumbs={[{ label: 'Privacy Policy' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 bg-white border border-[#252A29]/12 p-8 sm:p-10 space-y-6 text-sm sm:text-base text-[#252A29] leading-relaxed">
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               1. Scope & Purpose
             </h2>
             <p className="text-[#525957]">
@@ -32,7 +32,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             </p>
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               2. Child Safety & Photography Consent
             </h2>
             <p className="text-[#525957]">
@@ -40,7 +40,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             </p>
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               3. Enquiry Data Protection
             </h2>
             <p className="text-[#525957]">
@@ -48,7 +48,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             </p>
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               4. Contact for Privacy Requests
             </h2>
             <p className="text-[#525957]">
@@ -79,10 +79,10 @@ export const TermsConditionsPage: React.FC = () => {
         breadcrumbs={[{ label: 'Terms & Conditions' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 bg-white border border-[#252A29]/12 p-8 sm:p-10 space-y-6 text-sm sm:text-base text-[#252A29] leading-relaxed">
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               1. Informational Purpose
             </h2>
             <p className="text-[#525957]">
@@ -90,7 +90,7 @@ export const TermsConditionsPage: React.FC = () => {
             </p>
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               2. Verification with School Management
             </h2>
             <p className="text-[#525957]">
@@ -98,7 +98,7 @@ export const TermsConditionsPage: React.FC = () => {
             </p>
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-2">
+            <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-2">
               3. Intellectual Property & Official Documents
             </h2>
             <p className="text-[#525957]">

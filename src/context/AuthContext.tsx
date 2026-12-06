@@ -1,28 +1,31 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import type { UserRole } from '../types/school';
 
-export interface AdminUser {
+export interface PortalUser {
   id: string;
   email: string;
   fullName: string;
-  role: 'admin' | 'editor';
-  mode: 'supabase' | 'preview';
+  role: UserRole;
+  mode: 'supabase' | 'sandbox' | 'session_passphrase';
+  linkedEntityId: string; // e.g. 'tch-1', 'par-1', 'stu-1', or 'admin-1'
 }
 
 interface AuthContextValue {
-  user: AdminUser | null;
+  user: PortalUser | null;
   loading: boolean;
   isSupabaseMode: boolean;
-  hasClaimedPreviewAdmin: boolean;
-  signInWithSupabase: (email: string, password: string) => Promise<void>;
-  claimPreviewAdmin: (email: string, passphrase: string) => Promise<void>;
-  signInPreviewAdmin: (email: string, passphrase: string) => Promise<void>;
+  claimedCredentials: Partial<Record<UserRole, { email: string; digest: string }>>;
+  signInWithSupabase: (email: string, password: string, expectedRole?: UserRole) => Promise<PortalUser>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  claimSessionCredentials: (role: UserRole, email: string, passphrase: string) => Promise<PortalUser>;
+  signInSessionPassphrase: (role: UserRole, email: string, passphrase: string) => Promise<PortalUser>;
+  enterSamplePortal: (role: UserRole) => PortalUser;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// In-memory salted digest for preview session only (never hardcoded, never stored in localStorage)
 async function digestCredentials(email: string, passphrase: string): Promise<string> {
   const normalized = `${email.trim().toLowerCase()}::${passphrase}`;
   const encoded = new TextEncoder().encode(normalized);
@@ -32,10 +35,56 @@ async function digestCredentials(email: string, passphrase: string): Promise<str
     .join('');
 }
 
+const SAMPLE_PERSONAS: Record<UserRole, Omit<PortalUser, 'mode'>> = {
+  admin: {
+    id: 'sample-admin-1',
+    email: 'admin.sample@royalinternationalschooldelhi.in',
+    fullName: 'School Administrator (Sample Session)',
+    role: 'admin',
+    linkedEntityId: 'admin-1',
+  },
+  teacher: {
+    id: 'sample-teacher-1',
+    email: 'teacher.sample@royalinternationalschooldelhi.in',
+    fullName: 'Ananya Sharma (Sample Teacher)',
+    role: 'teacher',
+    linkedEntityId: 'tch-1',
+  },
+  parent: {
+    id: 'sample-parent-1',
+    email: 'parent.sample@royalinternationalschooldelhi.in',
+    fullName: 'Sunita & Rajesh Kapoor (Sample Parent)',
+    role: 'parent',
+    linkedEntityId: 'par-1',
+  },
+  student: {
+    id: 'sample-student-1',
+    email: 'student.sample@royalinternationalschooldelhi.in',
+    fullName: 'Aryan Kapoor (Sample Student)',
+    role: 'student',
+    linkedEntityId: 'stu-1',
+  },
+};
+
+export function getPortalPathForRole(role: UserRole): string {
+  switch (role) {
+    case 'admin':
+      return '/portal/admin';
+    case 'teacher':
+      return '/portal/teacher';
+    case 'parent':
+      return '/portal/parent';
+    case 'student':
+      return '/portal/student';
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AdminUser | null>(null);
+  const [user, setUser] = useState<PortalUser | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
-  const [previewDigest, setPreviewDigest] = useState<string | null>(null);
+  const [claimedCredentials, setClaimedCredentials] = useState<
+    Partial<Record<UserRole, { email: string; digest: string }>>
+  >({});
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -54,22 +103,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (mounted) setUser(null);
           return;
         }
+
         const { data: profile } = await client
           .from('profiles')
-          .select('full_name, role')
+          .select('full_name, role, is_active')
           .eq('id', sessionUser.id)
           .maybeSingle();
 
-        if (mounted && profile && (profile.role === 'admin' || profile.role === 'editor')) {
+        if (!mounted || !profile || !profile.is_active) {
+          if (mounted) setUser(null);
+          return;
+        }
+
+        const role = profile.role as UserRole;
+        let linkedEntityId = sessionUser.id;
+
+        if (role === 'teacher') {
+          const { data: tch } = await client
+            .from('teachers')
+            .select('id')
+            .eq('user_id', sessionUser.id)
+            .maybeSingle();
+          if (tch?.id) linkedEntityId = tch.id;
+        } else if (role === 'parent') {
+          const { data: par } = await client
+            .from('parents')
+            .select('id')
+            .eq('user_id', sessionUser.id)
+            .maybeSingle();
+          if (par?.id) linkedEntityId = par.id;
+        } else if (role === 'student') {
+          const { data: stu } = await client
+            .from('students')
+            .select('id')
+            .eq('user_id', sessionUser.id)
+            .maybeSingle();
+          if (stu?.id) linkedEntityId = stu.id;
+        }
+
+        if (mounted) {
           setUser({
             id: sessionUser.id,
             email: sessionUser.email || '',
-            fullName: profile.full_name || 'School Administrator',
-            role: profile.role,
+            fullName: profile.full_name || 'Portal User',
+            role,
             mode: 'supabase',
+            linkedEntityId,
           });
-        } else if (mounted) {
-          setUser(null);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -77,7 +157,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     void loadSession();
-
     const { data: subscription } = client.auth.onAuthStateChange(() => {
       void loadSession();
     });
@@ -88,71 +167,125 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const signInWithSupabase = async (email: string, password: string) => {
+  const signInWithSupabase = async (
+    email: string,
+    password: string,
+    expectedRole?: UserRole
+  ): Promise<PortalUser> => {
     if (!supabase) throw new Error('Supabase client is not configured.');
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
     if (error || !data.user) {
-      throw new Error(error?.message || 'Invalid credentials.');
+      throw new Error(error?.message || 'Invalid email or password.');
     }
+
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('full_name, role')
+      .select('full_name, role, is_active')
       .eq('id', data.user.id)
       .maybeSingle();
 
-    if (profileError || !profile || !['admin', 'editor'].includes(profile.role)) {
+    if (profileError || !profile) {
       await supabase.auth.signOut();
-      throw new Error('This account does not have school administrator privileges.');
+      throw new Error('User profile not found. Contact school administration.');
+    }
+    if (!profile.is_active) {
+      await supabase.auth.signOut();
+      throw new Error('This account has been deactivated by school administration.');
     }
 
-    setUser({
+    const role = profile.role as UserRole;
+    if (expectedRole && role !== expectedRole) {
+      await supabase.auth.signOut();
+      throw new Error(`This account belongs to the ${role} portal, not the ${expectedRole} portal.`);
+    }
+
+    const portalUser: PortalUser = {
       id: data.user.id,
       email: data.user.email || email,
-      fullName: profile.full_name || 'School Administrator',
-      role: profile.role as 'admin' | 'editor',
+      fullName: profile.full_name || 'Portal User',
+      role,
       mode: 'supabase',
-    });
+      linkedEntityId: data.user.id,
+    };
+    setUser(portalUser);
+    return portalUser;
   };
 
-  const claimPreviewAdmin = async (email: string, passphrase: string) => {
-    if (previewDigest) {
-      throw new Error('Preview administrator is already set for this session.');
+  const requestPasswordReset = async (email: string) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error(
+        'Password reset emails are dispatched through Supabase Auth once VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are configured.'
+      );
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (error) throw new Error(error.message);
+  };
+
+  const claimSessionCredentials = async (
+    role: UserRole,
+    email: string,
+    passphrase: string
+  ): Promise<PortalUser> => {
+    if (claimedCredentials[role]) {
+      throw new Error(`A session passphrase is already claimed for ${role}.`);
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      throw new Error('Please enter a valid administrator email.');
+      throw new Error('Please enter a valid email address.');
     }
     if (passphrase.length < 8) {
       throw new Error('Passphrase must be at least 8 characters long.');
     }
     const digest = await digestCredentials(email, passphrase);
-    setPreviewDigest(digest);
-    setUser({
-      id: 'preview-admin',
+    setClaimedCredentials((prev) => ({
+      ...prev,
+      [role]: { email: email.trim().toLowerCase(), digest },
+    }));
+    const persona = SAMPLE_PERSONAS[role];
+    const loggedIn: PortalUser = {
+      ...persona,
       email: email.trim().toLowerCase(),
-      fullName: 'School Administrator (Preview)',
-      role: 'admin',
-      mode: 'preview',
-    });
+      mode: 'session_passphrase',
+    };
+    setUser(loggedIn);
+    return loggedIn;
   };
 
-  const signInPreviewAdmin = async (email: string, passphrase: string) => {
-    if (!previewDigest) {
-      throw new Error('No preview administrator claimed yet.');
+  const signInSessionPassphrase = async (
+    role: UserRole,
+    email: string,
+    passphrase: string
+  ): Promise<PortalUser> => {
+    const claimed = claimedCredentials[role];
+    if (!claimed) {
+      throw new Error('No session credentials claimed for this role yet.');
     }
     const attempt = await digestCredentials(email, passphrase);
-    if (attempt !== previewDigest) {
-      throw new Error('Incorrect administrator email or passphrase.');
+    if (attempt !== claimed.digest) {
+      throw new Error('Incorrect email or passphrase.');
     }
-    setUser({
-      id: 'preview-admin',
-      email: email.trim().toLowerCase(),
-      fullName: 'School Administrator (Preview)',
-      role: 'admin',
-      mode: 'preview',
-    });
+    const persona = SAMPLE_PERSONAS[role];
+    const loggedIn: PortalUser = {
+      ...persona,
+      email: claimed.email,
+      mode: 'session_passphrase',
+    };
+    setUser(loggedIn);
+    return loggedIn;
+  };
+
+  const enterSamplePortal = (role: UserRole): PortalUser => {
+    const persona = SAMPLE_PERSONAS[role];
+    const sampleUser: PortalUser = {
+      ...persona,
+      mode: 'sandbox',
+    };
+    setUser(sampleUser);
+    return sampleUser;
   };
 
   const signOut = async () => {
@@ -168,10 +301,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         isSupabaseMode: isSupabaseConfigured,
-        hasClaimedPreviewAdmin: Boolean(previewDigest),
+        claimedCredentials,
         signInWithSupabase,
-        claimPreviewAdmin,
-        signInPreviewAdmin,
+        requestPasswordReset,
+        claimSessionCredentials,
+        signInSessionPassphrase,
+        enterSamplePortal,
         signOut,
       }}
     >

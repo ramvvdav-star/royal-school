@@ -26,10 +26,10 @@ export const AcademicsPage: React.FC = () => {
         breadcrumbs={[{ label: 'Academics' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
           <div className="max-w-3xl">
-            <h2 className="font-serif text-3xl font-semibold text-[#192B43] mb-4">
+            <h2 className="font-serif text-3xl font-semibold text-[#0F294A] mb-4">
               Academic Stages
             </h2>
             <p className="text-base text-[#525957] leading-relaxed">
@@ -58,14 +58,14 @@ export const AcademicsPage: React.FC = () => {
                       <span aria-hidden="true">·</span>
                       <span>{prog.age_range}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-medium text-[#183F35]">
+                      <span className="font-medium text-[#0F294A]">
                         {prog.is_confirmed ? 'Confirmed Offering' : 'Pending Class Confirmation'}
                       </span>
                     </div>
-                    <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-[#192B43]">
+                    <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0F294A]">
                       {prog.stage_name}
                     </h3>
-                    <p className="mt-1 text-xs font-mono text-[#183F35]">{prog.class_range}</p>
+                    <p className="mt-1 text-xs font-mono text-[#0F294A]">{prog.class_range}</p>
                     <p className="mt-4 text-base text-[#252A29]/85 leading-relaxed max-w-prose">
                       {prog.description}
                     </p>
@@ -77,7 +77,7 @@ export const AcademicsPage: React.FC = () => {
                     </div>
                     <Link
                       to={`/academics/${prog.slug}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#183F35] hover:text-[#192B43]"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F294A] hover:text-[#0F294A]"
                     >
                       <span>Explore {prog.stage_name}</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -92,16 +92,16 @@ export const AcademicsPage: React.FC = () => {
           <div className="bg-white border border-[#252A29]/12 p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#183F35]">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0F294A]">
                   Session Schedule
                 </p>
-                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#192B43] mt-1">
+                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0F294A] mt-1">
                   Academic Calendar Highlights
                 </h2>
               </div>
               <Link
                 to="/announcements"
-                className="text-sm font-semibold text-[#183F35] underline underline-offset-4"
+                className="text-sm font-semibold text-[#0F294A] underline underline-offset-4"
               >
                 View Examination & Holiday Notices
               </Link>
@@ -114,10 +114,10 @@ export const AcademicsPage: React.FC = () => {
                   className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div>
-                    <p className="font-medium text-[#192B43]">{item.title}</p>
+                    <p className="font-medium text-[#0F294A]">{item.title}</p>
                     <p className="text-xs text-[#525957] mt-0.5">{item.description}</p>
                   </div>
-                  <div className="text-xs font-mono tabular-nums text-[#183F35] shrink-0">
+                  <div className="text-xs font-mono tabular-nums text-[#0F294A] shrink-0">
                     {item.event_date} · {item.category}
                   </div>
                 </div>

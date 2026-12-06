@@ -35,7 +35,7 @@ export const ActivitiesPage: React.FC = () => {
         breadcrumbs={[{ label: 'Campus Life' }, { label: 'Activities & Events' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter events by category">
             {categories.map((cat) => (
@@ -45,7 +45,7 @@ export const ActivitiesPage: React.FC = () => {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-4 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap ${
                   selectedCategory === cat
-                    ? 'bg-[#183F35] text-white'
+                    ? 'bg-[#0F294A] text-white'
                     : 'bg-white text-[#252A29] border border-[#252A29]/12'
                 }`}
               >
@@ -74,7 +74,7 @@ export const ActivitiesPage: React.FC = () => {
                     <span aria-hidden="true">·</span>
                     <span className="font-sans">{ev.category}</span>
                   </div>
-                  <h2 className="font-serif text-2xl font-semibold text-[#192B43]">{ev.title}</h2>
+                  <h2 className="font-serif text-2xl font-semibold text-[#0F294A]">{ev.title}</h2>
                   <p className="text-sm text-[#525957] leading-relaxed">{ev.summary}</p>
                   <p className="text-xs text-[#252A29]/80 leading-relaxed pt-2 border-t border-[#252A29]/10">
                     {ev.description}
@@ -86,7 +86,7 @@ export const ActivitiesPage: React.FC = () => {
 
           {eventAnnouncements.length > 0 && (
             <div className="bg-white border border-[#252A29]/12 p-7">
-              <h2 className="font-serif text-2xl font-semibold text-[#192B43] mb-4">
+              <h2 className="font-serif text-2xl font-semibold text-[#0F294A] mb-4">
                 Related Event Circulars
               </h2>
               <ul className="divide-y divide-[#252A29]/10">
@@ -96,14 +96,14 @@ export const ActivitiesPage: React.FC = () => {
                       <p className="text-xs font-mono text-[#525957]">{item.published_at}</p>
                       <Link
                         to={`/announcements/${item.id}`}
-                        className="font-medium text-[#192B43] hover:text-[#183F35]"
+                        className="font-medium text-[#0F294A] hover:text-[#0F294A]"
                       >
                         {item.title}
                       </Link>
                     </div>
                     <Link
                       to={`/announcements/${item.id}`}
-                      className="text-xs font-semibold text-[#183F35] underline underline-offset-4 shrink-0"
+                      className="text-xs font-semibold text-[#0F294A] underline underline-offset-4 shrink-0"
                     >
                       View Notice
                     </Link>

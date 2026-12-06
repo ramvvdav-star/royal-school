@@ -65,12 +65,12 @@ export const ContactPage: React.FC = () => {
         breadcrumbs={[{ label: 'Contact Us' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white border border-[#252A29]/12 p-7 space-y-6">
               <div>
-                <h2 className="font-serif text-2xl font-semibold text-[#192B43]">
+                <h2 className="font-serif text-2xl font-semibold text-[#0F294A]">
                   {settings.school_name}
                 </h2>
                 <p className="text-xs text-[#525957] mt-1">
@@ -80,9 +80,9 @@ export const ContactPage: React.FC = () => {
 
               <div className="space-y-4 text-sm">
                 <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-[#183F35] mt-1 shrink-0" aria-hidden="true" />
+                  <MapPin className="w-4 h-4 text-[#0F294A] mt-1 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-[#192B43]">Campus Address</p>
+                    <p className="font-semibold text-[#0F294A]">Campus Address</p>
                     <p className="text-[#525957] leading-relaxed">
                       {settings.address_line},<br />
                       {settings.city}, {settings.state} – {settings.postal_code}, India.
@@ -91,12 +91,12 @@ export const ContactPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Phone className="w-4 h-4 text-[#183F35] mt-1 shrink-0" aria-hidden="true" />
+                  <Phone className="w-4 h-4 text-[#0F294A] mt-1 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-[#192B43]">Telephone</p>
+                    <p className="font-semibold text-[#0F294A]">Telephone</p>
                     <a
                       href={`tel:${settings.phone}`}
-                      className="text-[#183F35] font-mono tabular-nums hover:underline"
+                      className="text-[#0F294A] font-mono tabular-nums hover:underline"
                     >
                       +91 {settings.phone}
                     </a>
@@ -104,12 +104,12 @@ export const ContactPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Mail className="w-4 h-4 text-[#183F35] mt-1 shrink-0" aria-hidden="true" />
+                  <Mail className="w-4 h-4 text-[#0F294A] mt-1 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-[#192B43]">Email</p>
+                    <p className="font-semibold text-[#0F294A]">Email</p>
                     <a
                       href={`mailto:${settings.email}`}
-                      className="text-[#183F35] hover:underline"
+                      className="text-[#0F294A] hover:underline"
                     >
                       {settings.email}
                     </a>
@@ -117,9 +117,9 @@ export const ContactPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Clock className="w-4 h-4 text-[#183F35] mt-1 shrink-0" aria-hidden="true" />
+                  <Clock className="w-4 h-4 text-[#0F294A] mt-1 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-[#192B43]">Office Hours</p>
+                    <p className="font-semibold text-[#0F294A]">Office Hours</p>
                     <p className="text-[#525957]">{settings.office_hours}</p>
                   </div>
                 </div>
@@ -130,14 +130,14 @@ export const ContactPage: React.FC = () => {
                   href={directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#183F35] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#112D26]"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0F294A] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#091B33]"
                 >
                   <span>Google Maps Directions</span>
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
                 <Link
                   to="/admissions"
-                  className="inline-flex items-center px-4 py-2.5 border border-[#183F35] text-[#183F35] text-xs font-semibold uppercase tracking-wider hover:bg-[#F6F4EC]"
+                  className="inline-flex items-center px-4 py-2.5 border border-[#0F294A] text-[#0F294A] text-xs font-semibold uppercase tracking-wider hover:bg-[#F7F6F1]"
                 >
                   Admissions Enquiry
                 </Link>
@@ -147,26 +147,26 @@ export const ContactPage: React.FC = () => {
 
           <div className="lg:col-span-7">
             <div className="bg-white border border-[#252A29]/12 p-7 sm:p-9">
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#192B43]">
+              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0F294A]">
                 Send a Message to the School Office
               </h2>
               <p className="mt-2 text-sm text-[#525957]">
                 For admission-specific enquiries, please use the dedicated{' '}
-                <Link to="/admissions" className="text-[#183F35] underline">
+                <Link to="/admissions" className="text-[#0F294A] underline">
                   Admissions Enquiry form
                 </Link>
                 .
               </p>
 
               {confirmedRef ? (
-                <div role="status" className="mt-6 p-6 bg-[#183F35] text-white space-y-3">
+                <div role="status" className="mt-6 p-6 bg-[#0F294A] text-white space-y-3">
                   <div className="flex items-center gap-2 text-[#D4AD60]">
                     <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                     <span className="text-xs font-semibold uppercase tracking-wider">
                       Message Received
                     </span>
                   </div>
-                  <p className="text-sm text-[#F6F4EC]/90">
+                  <p className="text-sm text-[#F7F6F1]/90">
                     Thank you for contacting {settings.school_name}. Your message reference ID is{' '}
                     <span className="font-mono text-[#D4AD60]">{confirmedRef}</span>.
                   </p>
@@ -209,7 +209,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={form.full_name}
                         onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#183F35] focus:outline-none"
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#0F294A] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -222,7 +222,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#183F35] focus:outline-none"
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#0F294A] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -238,7 +238,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={form.email}
                         onChange={(e) => setForm({ ...form, email: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#183F35] focus:outline-none"
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#0F294A] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -251,7 +251,7 @@ export const ContactPage: React.FC = () => {
                         value={form.subject}
                         onChange={(e) => setForm({ ...form, subject: e.target.value })}
                         placeholder="General Enquiry / Document Verification"
-                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#183F35] focus:outline-none"
+                        className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#0F294A] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -266,14 +266,14 @@ export const ContactPage: React.FC = () => {
                       required
                       value={form.message}
                       onChange={(e) => setForm({ ...form, message: e.target.value })}
-                      className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#183F35] focus:outline-none"
+                      className="w-full px-3.5 py-2.5 text-sm border border-[#252A29]/25 focus:border-[#0F294A] focus:outline-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-3.5 px-6 text-xs font-semibold uppercase tracking-wider bg-[#183F35] text-white hover:bg-[#112D26] disabled:opacity-60 cursor-pointer"
+                    className="w-full py-3.5 px-6 text-xs font-semibold uppercase tracking-wider bg-[#0F294A] text-white hover:bg-[#091B33] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting ? 'Sending Message...' : 'Send Message'}
                   </button>

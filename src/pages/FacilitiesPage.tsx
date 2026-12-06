@@ -29,7 +29,7 @@ export const FacilitiesPage: React.FC = () => {
         breadcrumbs={[{ label: 'Campus Life' }, { label: 'Facilities' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#252A29]/12 pb-6">
             <p className="text-sm text-[#525957] max-w-2xl">
@@ -40,7 +40,7 @@ export const FacilitiesPage: React.FC = () => {
                 type="button"
                 onClick={() => setFilter('all')}
                 className={`px-4 py-2 text-xs font-semibold cursor-pointer ${
-                  filter === 'all' ? 'bg-[#183F35] text-white' : 'bg-white text-[#252A29]'
+                  filter === 'all' ? 'bg-[#0F294A] text-white' : 'bg-white text-[#252A29]'
                 }`}
               >
                 All Categories ({publishedFacilities.length})
@@ -49,7 +49,7 @@ export const FacilitiesPage: React.FC = () => {
                 type="button"
                 onClick={() => setFilter('confirmed')}
                 className={`px-4 py-2 text-xs font-semibold cursor-pointer ${
-                  filter === 'confirmed' ? 'bg-[#183F35] text-white' : 'bg-white text-[#252A29]'
+                  filter === 'confirmed' ? 'bg-[#0F294A] text-white' : 'bg-white text-[#252A29]'
                 }`}
               >
                 Confirmed Only ({publishedFacilities.filter((f) => f.is_confirmed).length})
@@ -59,7 +59,7 @@ export const FacilitiesPage: React.FC = () => {
 
           {shown.length === 0 ? (
             <div className="bg-white border border-[#252A29]/12 p-10 text-center space-y-2">
-              <h2 className="font-serif text-2xl font-semibold text-[#192B43]">
+              <h2 className="font-serif text-2xl font-semibold text-[#0F294A]">
                 Confirmed Facilities Awaiting Management Activation
               </h2>
               <p className="text-sm text-[#525957] max-w-lg mx-auto">
@@ -85,17 +85,17 @@ export const FacilitiesPage: React.FC = () => {
                     <div className="text-xs text-[#525957] flex items-center gap-2">
                       <span>{fac.category}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-[#183F35]">
+                      <span className="font-semibold text-[#0F294A]">
                         {fac.is_confirmed ? 'Confirmed Facility' : 'Pending Confirmation'}
                       </span>
                     </div>
-                    <h2 className="font-serif text-2xl font-semibold text-[#192B43]">
+                    <h2 className="font-serif text-2xl font-semibold text-[#0F294A]">
                       {fac.name}
                     </h2>
                     <p className="text-sm text-[#252A29]/85 leading-relaxed">{fac.description}</p>
                     <div className="pt-3 border-t border-[#252A29]/10 space-y-2">
                       <p className="text-xs text-[#525957]">
-                        <strong className="text-[#192B43]">Purpose:</strong> {fac.purpose}
+                        <strong className="text-[#0F294A]">Purpose:</strong> {fac.purpose}
                       </p>
                       <ul className="text-xs text-[#525957] space-y-1">
                         {fac.student_benefits.map((b, i) => (

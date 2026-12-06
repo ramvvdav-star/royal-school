@@ -5,12 +5,14 @@
 
 import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { LoadingScreen } from './components/MotionPrimitives';
+import { AuthProvider, getPortalPathForRole, useAuth } from './context/AuthContext';
 import { SchoolDataProvider } from './context/SchoolDataContext';
 import { PublicLayout } from './layouts/PublicLayout';
 import { AboutPage } from './pages/AboutPage';
 import { AcademicsPage } from './pages/AcademicsPage';
 import { AcademicStagePage } from './pages/AcademicStagePage';
+import { AchievementsPage } from './pages/AchievementsPage';
 import { ActivitiesPage } from './pages/ActivitiesPage';
 import { AdmissionsPage } from './pages/AdmissionsPage';
 import { AnnouncementDetailPage } from './pages/AnnouncementDetailPage';
@@ -18,14 +20,19 @@ import { AnnouncementsPage } from './pages/AnnouncementsPage';
 import { BeyondAcademicsPage } from './pages/BeyondAcademicsPage';
 import { ContactPage } from './pages/ContactPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
+import { FacultyPage } from './pages/FacultyPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { HomePage } from './pages/HomePage';
 import { PrivacyPolicyPage, TermsConditionsPage } from './pages/LegalPages';
 import { MandatoryDisclosuresPage } from './pages/MandatoryDisclosuresPage';
 import { PrincipalMessagePage } from './pages/PrincipalMessagePage';
 import { VisionMissionPage } from './pages/VisionMissionPage';
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { PortalLoginPage } from './pages/auth/PortalLoginPage';
+import { AdminPortalPage } from './pages/portals/AdminPortalPage';
+import { ParentPortalPage } from './pages/portals/ParentPortalPage';
+import { StudentPortalPage } from './pages/portals/StudentPortalPage';
+import { TeacherPortalPage } from './pages/portals/TeacherPortalPage';
+import type { UserRole } from './types/school';
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -35,16 +42,21 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
-const ProtectedAdminRoute: React.FC = () => {
+const ProtectedPortalRoute: React.FC<{
+  allowedRole: UserRole;
+  children: React.ReactNode;
+}> = ({ allowedRole, children }) => {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F6F4EC] flex items-center justify-center text-sm text-[#525957]">
-        Verifying administrator session...
-      </div>
-    );
+    return <LoadingScreen label="Verifying portal access..." />;
   }
-  return user ? <AdminDashboardPage /> : <AdminLoginPage />;
+  if (!user) {
+    return <Navigate to={`/login?role=${allowedRole}`} replace />;
+  }
+  if (user.role !== allowedRole) {
+    return <Navigate to={getPortalPathForRole(user.role)} replace />;
+  }
+  return <>{children}</>;
 };
 
 export default function App() {
@@ -54,10 +66,43 @@ export default function App() {
         <BrowserRouter>
           <ScrollToTop />
           <Routes>
-            {/* Admin Portal */}
-            <Route path="/admin" element={<ProtectedAdminRoute />} />
+            {/* Unified Role-Based Login & Protected 4-Portal ERP */}
+            <Route path="/login" element={<PortalLoginPage />} />
+            <Route path="/admin" element={<Navigate to="/portal/admin" replace />} />
+            <Route
+              path="/portal/admin"
+              element={
+                <ProtectedPortalRoute allowedRole="admin">
+                  <AdminPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/teacher"
+              element={
+                <ProtectedPortalRoute allowedRole="teacher">
+                  <TeacherPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/parent"
+              element={
+                <ProtectedPortalRoute allowedRole="parent">
+                  <ParentPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/student"
+              element={
+                <ProtectedPortalRoute allowedRole="student">
+                  <StudentPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
 
-            {/* Public Institutional Website (20+ routes) */}
+            {/* Public Institutional Website */}
             <Route
               path="/"
               element={
@@ -91,6 +136,14 @@ export default function App() {
               }
             />
             <Route
+              path="/faculty"
+              element={
+                <PublicLayout>
+                  <FacultyPage />
+                </PublicLayout>
+              }
+            />
+            <Route
               path="/academics"
               element={
                 <PublicLayout>
@@ -108,6 +161,14 @@ export default function App() {
             />
             <Route
               path="/admissions"
+              element={
+                <PublicLayout>
+                  <AdmissionsPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/admission-enquiry"
               element={
                 <PublicLayout>
                   <AdmissionsPage />
@@ -135,6 +196,22 @@ export default function App() {
               element={
                 <PublicLayout>
                   <ActivitiesPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/events"
+              element={
+                <PublicLayout>
+                  <ActivitiesPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/achievements"
+              element={
+                <PublicLayout>
+                  <AchievementsPage />
                 </PublicLayout>
               }
             />

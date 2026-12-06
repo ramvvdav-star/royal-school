@@ -24,10 +24,10 @@ export const AboutPage: React.FC = () => {
         breadcrumbs={[{ label: 'About Us' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-7 space-y-6">
-            <h2 className="font-serif text-3xl font-semibold text-[#192B43]">
+            <h2 className="font-serif text-3xl font-semibold text-[#0F294A]">
               Institutional Background & Philosophy
             </h2>
             <p className="text-base text-[#252A29] leading-relaxed max-w-prose">
@@ -42,7 +42,7 @@ export const AboutPage: React.FC = () => {
 
             <div className="pt-6 border-t border-[#252A29]/15 grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
-                <h3 className="font-serif text-xl font-semibold text-[#183F35]">
+                <h3 className="font-serif text-xl font-semibold text-[#0F294A]">
                   Learning Environment
                 </h3>
                 <p className="mt-2 text-sm text-[#525957] leading-relaxed">
@@ -50,7 +50,7 @@ export const AboutPage: React.FC = () => {
                 </p>
               </div>
               <div>
-                <h3 className="font-serif text-xl font-semibold text-[#183F35]">
+                <h3 className="font-serif text-xl font-semibold text-[#0F294A]">
                   Commitment to Student Development
                 </h3>
                 <p className="mt-2 text-sm text-[#525957] leading-relaxed">
@@ -69,7 +69,7 @@ export const AboutPage: React.FC = () => {
             </div>
 
             <div className="bg-white border border-[#252A29]/12 p-6">
-              <h3 className="font-serif text-xl font-semibold text-[#192B43] mb-4">
+              <h3 className="font-serif text-xl font-semibold text-[#0F294A] mb-4">
                 Verified Institutional Records
               </h3>
               <dl className="divide-y divide-[#252A29]/10 text-sm">
@@ -105,10 +105,10 @@ export const AboutPage: React.FC = () => {
                 </div>
               </dl>
               <div className="mt-5 pt-4 border-t border-[#252A29]/10 flex flex-wrap gap-4 text-xs font-semibold">
-                <Link to="/mandatory-public-disclosures" className="text-[#183F35] underline underline-offset-4">
+                <Link to="/mandatory-public-disclosures" className="text-[#0F294A] underline underline-offset-4">
                   Public Disclosures
                 </Link>
-                <Link to="/vision-mission" className="text-[#192B43] underline underline-offset-4">
+                <Link to="/vision-mission" className="text-[#0F294A] underline underline-offset-4">
                   Vision & Mission
                 </Link>
               </div>

@@ -48,7 +48,7 @@ export const GalleryPage: React.FC = () => {
         breadcrumbs={[{ label: 'Campus Life' }, { label: 'Gallery' }]}
       />
 
-      <section className="py-16 lg:py-20 bg-[#F6F4EC]">
+      <section className="py-16 lg:py-20 bg-[#F7F6F1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Gallery category filter">
             <button
@@ -59,7 +59,7 @@ export const GalleryPage: React.FC = () => {
               }}
               className={`px-4 py-2 text-xs font-semibold cursor-pointer ${
                 selectedCategory === 'All'
-                  ? 'bg-[#183F35] text-white'
+                  ? 'bg-[#0F294A] text-white'
                   : 'bg-white text-[#252A29] border border-[#252A29]/12'
               }`}
             >
@@ -75,7 +75,7 @@ export const GalleryPage: React.FC = () => {
                 }}
                 className={`px-4 py-2 text-xs font-semibold cursor-pointer ${
                   selectedCategory === cat.name
-                    ? 'bg-[#183F35] text-white'
+                    ? 'bg-[#0F294A] text-white'
                     : 'bg-white text-[#252A29] border border-[#252A29]/12'
                 }`}
               >
@@ -86,7 +86,7 @@ export const GalleryPage: React.FC = () => {
 
           {filtered.length === 0 ? (
             <div className="bg-white border border-[#252A29]/12 p-12 text-center">
-              <p className="font-serif text-xl text-[#192B43]">
+              <p className="font-serif text-xl text-[#0F294A]">
                 No authorised photographs in this category yet.
               </p>
               <p className="text-sm text-[#525957] mt-2">
@@ -111,7 +111,7 @@ export const GalleryPage: React.FC = () => {
                   </div>
                   <div className="p-5">
                     <p className="text-xs text-[#525957]">{img.category_name}</p>
-                    <h2 className="mt-1 font-serif text-lg font-semibold text-[#192B43]">
+                    <h2 className="mt-1 font-serif text-lg font-semibold text-[#0F294A]">
                       {img.title}
                     </h2>
                     <p className="mt-1.5 text-xs text-[#525957] line-clamp-2">{img.caption}</p>
@@ -138,7 +138,7 @@ export const GalleryPage: React.FC = () => {
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#252A29]/12">
               <div>
                 <p className="text-xs text-[#525957]">{activeImage.category_name}</p>
-                <h3 className="font-serif text-lg font-semibold text-[#192B43]">
+                <h3 className="font-serif text-lg font-semibold text-[#0F294A]">
                   {activeImage.title}
                 </h3>
               </div>
@@ -146,7 +146,7 @@ export const GalleryPage: React.FC = () => {
                 type="button"
                 onClick={() => setActiveIndex(null)}
                 aria-label="Close lightbox"
-                className="w-10 h-10 inline-flex items-center justify-center hover:bg-[#F6F4EC] cursor-pointer"
+                className="w-10 h-10 inline-flex items-center justify-center hover:bg-[#F7F6F1] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -167,7 +167,7 @@ export const GalleryPage: React.FC = () => {
                         idx === null ? 0 : (idx - 1 + filtered.length) % filtered.length
                       )
                     }
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 text-[#192B43] flex items-center justify-center cursor-pointer"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 text-[#0F294A] flex items-center justify-center cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -177,14 +177,14 @@ export const GalleryPage: React.FC = () => {
                     onClick={() =>
                       setActiveIndex((idx) => (idx === null ? 0 : (idx + 1) % filtered.length))
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 text-[#192B43] flex items-center justify-center cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 text-[#0F294A] flex items-center justify-center cursor-pointer"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
                 </>
               )}
             </div>
-            <p className="px-5 py-3.5 text-sm text-[#525957] bg-[#F6F4EC]">
+            <p className="px-5 py-3.5 text-sm text-[#525957] bg-[#F7F6F1]">
               {activeImage.caption}
             </p>
           </div>
