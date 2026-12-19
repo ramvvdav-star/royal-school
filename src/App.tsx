@@ -27,10 +27,17 @@ import { PrivacyPolicyPage, TermsConditionsPage } from './pages/LegalPages';
 import { MandatoryDisclosuresPage } from './pages/MandatoryDisclosuresPage';
 import { PrincipalMessagePage } from './pages/PrincipalMessagePage';
 import { VisionMissionPage } from './pages/VisionMissionPage';
+import { DemoAccountsPage } from './pages/auth/DemoAccountsPage';
 import { PortalLoginPage } from './pages/auth/PortalLoginPage';
+import { SystemConfigPage } from './pages/auth/SystemConfigPage';
+import { AccountantPortalPage } from './pages/portals/AccountantPortalPage';
 import { AdminPortalPage } from './pages/portals/AdminPortalPage';
+import { EmployeePortalPage } from './pages/portals/EmployeePortalPage';
+import { LibrarianPortalPage } from './pages/portals/LibrarianPortalPage';
 import { ParentPortalPage } from './pages/portals/ParentPortalPage';
+import { PrincipalPortalPage } from './pages/portals/PrincipalPortalPage';
 import { StudentPortalPage } from './pages/portals/StudentPortalPage';
+import { SuperAdminPortalPage } from './pages/portals/SuperAdminPortalPage';
 import { TeacherPortalPage } from './pages/portals/TeacherPortalPage';
 import type { UserRole } from './types/school';
 
@@ -43,17 +50,17 @@ const ScrollToTop: React.FC = () => {
 };
 
 const ProtectedPortalRoute: React.FC<{
-  allowedRole: UserRole;
+  allowedRoles: UserRole[];
   children: React.ReactNode;
-}> = ({ allowedRole, children }) => {
+}> = ({ allowedRoles, children }) => {
   const { user, loading } = useAuth();
   if (loading) {
     return <LoadingScreen label="Verifying portal access..." />;
   }
   if (!user) {
-    return <Navigate to={`/login?role=${allowedRole}`} replace />;
+    return <Navigate to={`/login?role=${allowedRoles[0]}`} replace />;
   }
-  if (user.role !== allowedRole) {
+  if (!allowedRoles.includes(user.role)) {
     return <Navigate to={getPortalPathForRole(user.role)} replace />;
   }
   return <>{children}</>;
@@ -66,21 +73,55 @@ export default function App() {
         <BrowserRouter>
           <ScrollToTop />
           <Routes>
-            {/* Unified Role-Based Login & Protected 4-Portal ERP */}
+            {/* Unified Role-Based Login, Demo Directory, System Config & Protected 9-Role ERP */}
             <Route path="/login" element={<PortalLoginPage />} />
+            <Route path="/demo-accounts" element={<DemoAccountsPage />} />
+            <Route path="/config" element={<SystemConfigPage />} />
             <Route path="/admin" element={<Navigate to="/portal/admin" replace />} />
+            <Route
+              path="/portal/super-admin"
+              element={
+                <ProtectedPortalRoute allowedRoles={['super_admin']}>
+                  <SuperAdminPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
             <Route
               path="/portal/admin"
               element={
-                <ProtectedPortalRoute allowedRole="admin">
+                <ProtectedPortalRoute allowedRoles={['admin', 'super_admin']}>
                   <AdminPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/librarian"
+              element={
+                <ProtectedPortalRoute allowedRoles={['librarian']}>
+                  <LibrarianPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/accountant"
+              element={
+                <ProtectedPortalRoute allowedRoles={['accountant']}>
+                  <AccountantPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/principal"
+              element={
+                <ProtectedPortalRoute allowedRoles={['principal']}>
+                  <PrincipalPortalPage />
                 </ProtectedPortalRoute>
               }
             />
             <Route
               path="/portal/teacher"
               element={
-                <ProtectedPortalRoute allowedRole="teacher">
+                <ProtectedPortalRoute allowedRoles={['teacher']}>
                   <TeacherPortalPage />
                 </ProtectedPortalRoute>
               }
@@ -88,7 +129,7 @@ export default function App() {
             <Route
               path="/portal/parent"
               element={
-                <ProtectedPortalRoute allowedRole="parent">
+                <ProtectedPortalRoute allowedRoles={['parent']}>
                   <ParentPortalPage />
                 </ProtectedPortalRoute>
               }
@@ -96,8 +137,16 @@ export default function App() {
             <Route
               path="/portal/student"
               element={
-                <ProtectedPortalRoute allowedRole="student">
+                <ProtectedPortalRoute allowedRoles={['student']}>
                   <StudentPortalPage />
+                </ProtectedPortalRoute>
+              }
+            />
+            <Route
+              path="/portal/employee"
+              element={
+                <ProtectedPortalRoute allowedRoles={['employee']}>
+                  <EmployeePortalPage />
                 </ProtectedPortalRoute>
               }
             />

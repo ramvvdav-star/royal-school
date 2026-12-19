@@ -3,18 +3,31 @@ import {
   Award,
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   Clock,
+  FolderLock,
   LayoutDashboard,
-  Printer,
+  Library,
   User,
 } from 'lucide-react';
+import { DocumentManagementModule } from '../../components/erp/DocumentManagementModule';
+import { ExaminationManagementModule } from '../../components/erp/ExaminationManagementModule';
+import { LibraryManagementModule } from '../../components/erp/LibraryManagementModule';
+import { SchoolCalendarModule } from '../../components/erp/SchoolCalendarModule';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../context/AuthContext';
 import { useSchoolData } from '../../context/SchoolDataContext';
 import { PortalLayout, type PortalNavItem } from '../../layouts/PortalLayout';
-import { computeGrade } from './admin/AdminOperationsTab';
 
-type StudentTab = 'overview' | 'academics' | 'exams' | 'attendance' | 'profile';
+type StudentTab =
+  | 'overview'
+  | 'academics'
+  | 'exams'
+  | 'attendance'
+  | 'library'
+  | 'documents'
+  | 'calendar'
+  | 'profile';
 
 export const StudentPortalPage: React.FC = () => {
   const { user } = useAuth();
@@ -34,7 +47,19 @@ export const StudentPortalPage: React.FC = () => {
   const myHomework = data.homework.filter((hw) => hw.class_id === student?.class_id);
   const myMaterials = data.studyMaterials.filter((m) => m.class_id === student?.class_id);
   const myAttendance = data.attendance.filter((a) => a.student_id === student?.id);
-  const myMarks = data.marks.filter((m) => m.student_id === student?.id);
+  const myRfidEvents = data.rfidEvents.filter((e) => e.student_id === student?.id);
+  const myTransport = data.studentTransport.find(
+    (st) => st.student_id === student?.id && st.is_active
+  );
+  const myRoute = myTransport
+    ? data.transportRoutes.find((r) => r.id === myTransport.route_id)
+    : undefined;
+  const myStop = myTransport
+    ? data.transportStops.find((s) => s.id === myTransport.stop_id)
+    : undefined;
+  const myCertificates = data.issuedCertificates.filter(
+    (c) => c.target_kind === 'student' && c.target_id === student?.id
+  );
 
   const presentCount = myAttendance.filter((a) => a.status !== 'Absent').length;
   const attendancePct =
@@ -50,6 +75,9 @@ export const StudentPortalPage: React.FC = () => {
     { id: 'academics', label: 'Homework & Study Notes', icon: BookOpen, badge: myHomework.length },
     { id: 'exams', label: 'Exams & Report Card', icon: Award },
     { id: 'attendance', label: 'My Attendance', icon: CalendarCheck },
+    { id: 'library', label: 'Library Books', icon: Library },
+    { id: 'documents', label: 'My Documents', icon: FolderLock },
+    { id: 'calendar', label: 'School Calendar', icon: CalendarDays },
     { id: 'profile', label: 'My Profile & Notices', icon: User },
   ];
 
@@ -227,86 +255,81 @@ export const StudentPortalPage: React.FC = () => {
       )}
 
       {activeTab === 'exams' && (
+        <ExaminationManagementModule mode="viewer" scopedStudentId={student?.id} />
+      )}
+
+      {activeTab === 'attendance' && (
         <div className="space-y-6 text-xs">
-          <div className="bg-white border border-[#0F294A]/12 rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif text-xl font-semibold text-[#0F294A]">
-                Published Exam Results &amp; Report Card
-              </h3>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F294A] text-white font-semibold no-print cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Print Report Card</span>
-              </button>
-            </div>
-            {data.examinations
-              .filter((ex) => ex.is_published)
-              .map((ex) => {
-                const examMarks = myMarks.filter((m) => m.examination_id === ex.id);
-                return (
-                  <div key={ex.id} className="space-y-2">
-                    <p className="font-semibold text-[#0F294A]">{ex.name}</p>
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-[#F7F6F1] text-[#525B66]">
-                          <th className="py-2 px-3">Subject</th>
-                          <th className="py-2 px-3">Score</th>
-                          <th className="py-2 px-3">Grade</th>
-                          <th className="py-2 px-3">Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#0F294A]/10">
-                        {examMarks.map((m) => (
-                          <tr key={m.id}>
-                            <td className="py-2 px-3 font-semibold text-[#0F294A]">
-                              {data.subjects.find((s) => s.id === m.subject_id)?.name}
-                            </td>
-                            <td className="py-2 px-3 font-mono">
-                              {m.marks_obtained} / {m.max_marks}
-                            </td>
-                            <td className="py-2 px-3 font-mono font-semibold text-[#1B4170]">
-                              {computeGrade(m.marks_obtained, m.max_marks)}
-                            </td>
-                            <td className="py-2 px-3 text-[#525B66]">{m.remarks}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+          <div className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 space-y-4">
+            <h3 className="font-serif text-xl font-semibold text-[#0F294A]">
+              My Attendance Log ({attendancePct}%)
+            </h3>
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#0F294A]/12 text-[#525B66]">
+                  <th className="py-2.5 pr-4">Date</th>
+                  <th className="py-2.5 pr-4">Status</th>
+                  <th className="py-2.5">Remarks</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#0F294A]/10">
+                {myAttendance.map((att) => (
+                  <tr key={att.id}>
+                    <td className="py-2.5 pr-4 font-mono">{att.date}</td>
+                    <td className="py-2.5 pr-4 font-semibold text-[#0F294A]">{att.status}</td>
+                    <td className="py-2.5 text-[#525B66]">{att.remarks || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-[#0F294A]">
+              RFID Gate Activity ({myRfidEvents.length})
+            </h3>
+            {myRfidEvents.length === 0 ? (
+              <p className="text-[#525B66]">No gate card scans recorded yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {myRfidEvents.slice(0, 8).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex flex-wrap items-center justify-between rounded-xl bg-[#F7F6F1] px-3 py-2"
+                  >
+                    <span className="font-semibold text-[#0F294A]">
+                      {ev.direction} · {ev.card_uid}
+                    </span>
+                    <span className="font-mono text-[#525B66]">
+                      {new Date(ev.event_timestamp).toLocaleString('en-IN')}
+                    </span>
                   </div>
-                );
-              })}
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {activeTab === 'attendance' && (
-        <div className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 space-y-4 text-xs">
-          <h3 className="font-serif text-xl font-semibold text-[#0F294A]">
-            My Attendance Log ({attendancePct}%)
-          </h3>
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#0F294A]/12 text-[#525B66]">
-                <th className="py-2.5 pr-4">Date</th>
-                <th className="py-2.5 pr-4">Status</th>
-                <th className="py-2.5">Remarks</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#0F294A]/10">
-              {myAttendance.map((att) => (
-                <tr key={att.id}>
-                  <td className="py-2.5 pr-4 font-mono">{att.date}</td>
-                  <td className="py-2.5 pr-4 font-semibold text-[#0F294A]">{att.status}</td>
-                  <td className="py-2.5 text-[#525B66]">{att.remarks || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {activeTab === 'library' && (
+        <LibraryManagementModule
+          mode="member"
+          memberType="student"
+          memberId={student?.id}
+          memberName={student?.full_name}
+          memberCode={student?.admission_number}
+        />
       )}
+
+      {activeTab === 'documents' && (
+        <DocumentManagementModule
+          role="student"
+          scopedOwnerType="student"
+          scopedOwnerId={student?.id}
+        />
+      )}
+
+      {activeTab === 'calendar' && <SchoolCalendarModule role="student" canEdit={false} />}
 
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
@@ -331,6 +354,22 @@ export const StudentPortalPage: React.FC = () => {
                 <dt className="text-[#525B66]">Guardian</dt>
                 <dd>{student?.guardian_name}</dd>
               </div>
+              {myRoute && (
+                <div className="flex justify-between py-1.5 border-b border-[#0F294A]/8">
+                  <dt className="text-[#525B66]">School Bus Route</dt>
+                  <dd className="font-semibold text-[#0F294A]">
+                    {myRoute.route_code} ({myStop?.stop_name} · {myStop?.pickup_time})
+                  </dd>
+                </div>
+              )}
+              {myCertificates.length > 0 && (
+                <div className="flex justify-between py-1.5 border-b border-[#0F294A]/8">
+                  <dt className="text-[#525B66]">Issued Certificates</dt>
+                  <dd className="font-mono text-[#0F294A]">
+                    {myCertificates.map((c) => `${c.certificate_type} (${c.status})`).join(', ')}
+                  </dd>
+                </div>
+              )}
             </dl>
           </div>
 

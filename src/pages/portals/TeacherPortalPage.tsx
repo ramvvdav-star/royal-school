@@ -3,12 +3,20 @@ import {
   Award,
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   ClipboardList,
   Clock,
   FileUp,
+  FolderLock,
   LayoutDashboard,
+  Library,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
+import { DocumentManagementModule } from '../../components/erp/DocumentManagementModule';
+import { ExaminationManagementModule } from '../../components/erp/ExaminationManagementModule';
+import { LibraryManagementModule } from '../../components/erp/LibraryManagementModule';
+import { SchoolCalendarModule } from '../../components/erp/SchoolCalendarModule';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../context/AuthContext';
 import { useSchoolData } from '../../context/SchoolDataContext';
@@ -18,11 +26,22 @@ import type {
   AttendanceRecord,
   AttendanceStatus,
   HomeworkItem,
+  LeaveApplication,
   StudyMaterialItem,
 } from '../../types/school';
-import { computeGrade } from './admin/AdminOperationsTab';
 
-type TeacherTab = 'overview' | 'attendance' | 'homework' | 'materials' | 'marks' | 'messages';
+type TeacherTab =
+  | 'overview'
+  | 'attendance'
+  | 'substitutions'
+  | 'homework'
+  | 'materials'
+  | 'marks'
+  | 'library'
+  | 'documents'
+  | 'calendar'
+  | 'leaves'
+  | 'messages';
 
 export const TeacherPortalPage: React.FC = () => {
   const { user } = useAuth();
@@ -32,8 +51,8 @@ export const TeacherPortalPage: React.FC = () => {
     upsertHomework,
     gradeHomeworkSubmission,
     upsertStudyMaterial,
-    upsertMark,
     sendMessage,
+    submitLeaveApplication,
   } = useSchoolData();
 
   const [activeTab, setActiveTab] = useState<TeacherTab>('overview');
@@ -83,19 +102,18 @@ export const TeacherPortalPage: React.FC = () => {
     Record<string, { marks: number; feedback: string }>
   >({});
 
-  const [markEntry, setMarkEntry] = useState({
-    examination_id: data.examinations[0]?.id || 'exm-1',
-    student_id: data.students[0]?.id || 'stu-1',
-    subject_id: myAssignments[0]?.subject_id || data.subjects[0]?.id || 'sub-math10',
-    marks_obtained: 88,
-    max_marks: 100,
-    remarks: 'Very good conceptual clarity',
-  });
-
   const [msgDraft, setMsgDraft] = useState({
     recipient_role: 'parent' as 'parent' | 'student',
     subject: '',
     body: '',
+  });
+
+  const [leaveForm, setLeaveForm] = useState({
+    leave_type: 'Casual' as LeaveApplication['leave_type'],
+    start_date: new Date().toISOString().slice(0, 10),
+    end_date: new Date().toISOString().slice(0, 10),
+    days_count: 1,
+    reason: '',
   });
 
   const notify = (msg: string) => {
@@ -106,13 +124,30 @@ export const TeacherPortalPage: React.FC = () => {
   const pendingGradingCount = data.homeworkSubmissions.filter(
     (s) => s.status === 'Submitted'
   ).length;
+  const myLeaves = data.leaveApplications.filter((l) => l.applicant_id === teacher?.id);
+  const mySubstitutions = data.substituteAssignments.filter(
+    (s) => s.substitute_teacher_id === teacher?.id || s.absent_teacher_id === teacher?.id
+  );
+  const myPeriodLogs = data.periodAttendance.filter(
+    (p) => p.teacher_id === teacher?.id || mySectionIds.includes(p.section_id)
+  );
 
   const navItems: PortalNavItem[] = [
     { id: 'overview', label: 'Dashboard & Timetable', icon: LayoutDashboard },
     { id: 'attendance', label: 'Mark Attendance', icon: CalendarCheck },
+    {
+      id: 'substitutions',
+      label: 'Substitutions & Periods',
+      icon: RefreshCw,
+      badge: mySubstitutions.filter((s) => s.substitute_teacher_id === teacher?.id).length || undefined,
+    },
     { id: 'homework', label: 'Homework & Grading', icon: ClipboardList, badge: pendingGradingCount },
     { id: 'materials', label: 'Study Materials', icon: BookOpen },
-    { id: 'marks', label: 'Marks & Progress', icon: Award },
+    { id: 'marks', label: 'Exams & Marks Entry', icon: Award },
+    { id: 'library', label: 'Library & Borrowings', icon: Library },
+    { id: 'documents', label: 'My Documents', icon: FolderLock },
+    { id: 'calendar', label: 'School Calendar', icon: CalendarDays },
+    { id: 'leaves', label: 'My Leave Requests', icon: Clock },
     { id: 'messages', label: 'Messages & Notices', icon: MessageSquare },
   ];
 
@@ -633,108 +668,239 @@ export const TeacherPortalPage: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'marks' && (
+      {activeTab === 'substitutions' && (
         <div className="space-y-6 text-xs">
+          <div className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-[#0F294A]">
+              My Substitute Cover Duties &amp; Coverage Schedule
+            </h3>
+            {mySubstitutions.length === 0 ? (
+              <p className="text-[#525B66]">
+                No substitute class allocations assigned to you currently.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {mySubstitutions.map((sub) => {
+                  const cls = data.classes.find((c) => c.id === sub.class_id)?.name;
+                  const sec = data.sections.find((s) => s.id === sub.section_id)?.name;
+                  const subj = data.subjects.find((sb) => sb.id === sub.subject_id)?.name;
+                  const orig = data.teachers.find((t) => t.id === sub.absent_teacher_id)?.full_name;
+                  const cov = data.teachers.find((t) => t.id === sub.substitute_teacher_id)?.full_name;
+                  const linkedSlot = data.timetable.find((tt) => tt.id === sub.timetable_slot_id);
+                  const isCovering = sub.substitute_teacher_id === teacher?.id;
+                  return (
+                    <div
+                      key={sub.id}
+                      className="p-4 rounded-xl bg-[#F7F6F1] border border-[#0F294A]/10 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-[#0F294A]">
+                          {isCovering ? 'Cover Duty Assigned to You' : 'Covered by Substitute Faculty'} ·{' '}
+                          {subj} ({cls} – {sec})
+                        </p>
+                        <p className="font-mono text-[#525B66]">
+                          {sub.date}
+                          {linkedSlot ? ` · ${linkedSlot.day_of_week}` : ''} · Period{' '}
+                          {sub.period_number}
+                          {linkedSlot ? ` (${linkedSlot.time_range})` : ''} · {sub.room}
+                        </p>
+                        <p className="text-[#525B66]">
+                          Absent Teacher: {orig} → Substitute: <strong>{cov}</strong> · {sub.reason}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono font-bold ${
+                          isCovering ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {sub.status}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-[#0F294A]">
+              Recent Period-Wise Attendance Logs
+            </h3>
+            {myPeriodLogs.length === 0 ? (
+              <p className="text-[#525B66]">No period-wise logs recorded yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F7F6F1] border-b border-[#0F294A]/12 text-[#525B66]">
+                      <th className="py-2 px-3">Date</th>
+                      <th className="py-2 px-3">Period</th>
+                      <th className="py-2 px-3">Class / Section</th>
+                      <th className="py-2 px-3">Subject</th>
+                      <th className="py-2 px-3">Attendance Summary</th>
+                      <th className="py-2 px-3">Topic Covered</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#0F294A]/10">
+                    {myPeriodLogs.slice(0, 20).map((log) => (
+                      <tr key={log.id}>
+                        <td className="py-2 px-3 font-mono">{log.date}</td>
+                        <td className="py-2 px-3 font-mono">P{log.period_number}</td>
+                        <td className="py-2 px-3">
+                          {data.classes.find((c) => c.id === log.class_id)?.name} –{' '}
+                          {data.sections.find((s) => s.id === log.section_id)?.name}
+                        </td>
+                        <td className="py-2 px-3">
+                          {data.subjects.find((sb) => sb.id === log.subject_id)?.name}
+                        </td>
+                        <td className="py-2 px-3 font-mono text-[#0F294A]">
+                          P: {log.present_student_ids.length} · A: {log.absent_student_ids.length} · L:{' '}
+                          {log.late_student_ids.length}
+                        </td>
+                        <td className="py-2 px-3 text-[#525B66]">{log.topic_covered || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'marks' && <ExaminationManagementModule mode="teacher" />}
+
+      {activeTab === 'library' && (
+        <LibraryManagementModule
+          mode="member"
+          memberType="teacher"
+          memberId={teacher?.id}
+          memberName={teacher?.full_name}
+          memberCode={teacher?.employee_id}
+        />
+      )}
+
+      {activeTab === 'documents' && (
+        <DocumentManagementModule
+          role="teacher"
+          scopedOwnerType="teacher"
+          scopedOwnerId={teacher?.id}
+        />
+      )}
+
+      {activeTab === 'calendar' && <SchoolCalendarModule role="teacher" canEdit={false} />}
+
+      {activeTab === 'leaves' && (
+        <div className="grid gap-6 lg:grid-cols-12 text-xs">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await upsertMark({
-                id: `mrk-${Date.now()}`,
-                ...markEntry,
+              if (!teacher) return;
+              await submitLeaveApplication({
+                applicant_id: teacher.id,
+                applicant_name: teacher.full_name,
+                applicant_role: 'teacher',
+                leave_type: leaveForm.leave_type,
+                start_date: leaveForm.start_date,
+                end_date: leaveForm.end_date,
+                days_count: Math.max(1, Number(leaveForm.days_count)),
+                reason: leaveForm.reason.trim(),
               });
-              notify('Student marks updated in central database.');
+              setLeaveForm({ ...leaveForm, reason: '' });
+              notify('Leave application sent to Principal for approval.');
             }}
-            className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3"
+            className="bg-white border border-[#0F294A]/12 rounded-2xl p-5 space-y-3 lg:col-span-5"
           >
+            <h3 className="font-serif text-lg font-semibold text-[#0F294A]">
+              Apply for Faculty Leave
+            </h3>
             <select
-              value={markEntry.examination_id}
-              onChange={(e) => setMarkEntry({ ...markEntry, examination_id: e.target.value })}
-              className="px-3 py-2 rounded-lg border border-[#0F294A]/20 bg-white"
+              value={leaveForm.leave_type}
+              onChange={(e) =>
+                setLeaveForm({
+                  ...leaveForm,
+                  leave_type: e.target.value as LeaveApplication['leave_type'],
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg border border-[#0F294A]/20"
             >
-              {data.examinations.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                </option>
-              ))}
+              <option value="Casual">Casual Leave</option>
+              <option value="Sick">Sick Leave</option>
+              <option value="Earned">Earned Leave</option>
+              <option value="Unpaid">Unpaid Leave</option>
             </select>
-            <select
-              value={markEntry.student_id}
-              onChange={(e) => setMarkEntry({ ...markEntry, student_id: e.target.value })}
-              className="px-3 py-2 rounded-lg border border-[#0F294A]/20 bg-white"
-            >
-              {data.students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.full_name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={markEntry.subject_id}
-              onChange={(e) => setMarkEntry({ ...markEntry, subject_id: e.target.value })}
-              className="px-3 py-2 rounded-lg border border-[#0F294A]/20 bg-white"
-            >
-              {data.subjects.map((sub) => (
-                <option key={sub.id} value={sub.id}>
-                  {sub.name}
-                </option>
-              ))}
-            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="date"
+                value={leaveForm.start_date}
+                onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })}
+                className="px-2.5 py-2 rounded-lg border border-[#0F294A]/20 font-mono"
+              />
+              <input
+                type="date"
+                value={leaveForm.end_date}
+                onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })}
+                className="px-2.5 py-2 rounded-lg border border-[#0F294A]/20 font-mono"
+              />
+            </div>
             <input
               type="number"
-              min={0}
-              max={markEntry.max_marks}
-              value={markEntry.marks_obtained}
-              onChange={(e) =>
-                setMarkEntry({ ...markEntry, marks_obtained: Number(e.target.value) })
-              }
-              className="px-3 py-2 rounded-lg border border-[#0F294A]/20 font-mono"
+              min={1}
+              max={30}
+              value={leaveForm.days_count}
+              onChange={(e) => setLeaveForm({ ...leaveForm, days_count: Number(e.target.value) })}
+              placeholder="Days"
+              className="w-full px-3 py-2 rounded-lg border border-[#0F294A]/20 font-mono"
             />
-            <input
-              type="text"
-              placeholder="Progress remark"
-              value={markEntry.remarks}
-              onChange={(e) => setMarkEntry({ ...markEntry, remarks: e.target.value })}
-              className="px-3 py-2 rounded-lg border border-[#0F294A]/20"
+            <textarea
+              rows={3}
+              required
+              placeholder="Reason & class substitution details..."
+              value={leaveForm.reason}
+              onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-[#0F294A]/20"
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#0F294A] text-white font-semibold cursor-pointer"
+              className="w-full px-4 py-2.5 rounded-lg bg-[#0F294A] text-white font-semibold cursor-pointer"
             >
-              Save Marks
+              Submit Leave Request
             </button>
           </form>
 
-          <div className="bg-white border border-[#0F294A]/12 rounded-2xl overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F7F6F1] border-b border-[#0F294A]/12 text-[#525B66]">
-                  <th className="py-3 px-4">Student</th>
-                  <th className="py-3 px-4">Subject</th>
-                  <th className="py-3 px-4">Marks</th>
-                  <th className="py-3 px-4">Grade</th>
-                  <th className="py-3 px-4">Remarks</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#0F294A]/10">
-                {data.marks.map((m) => (
-                  <tr key={m.id}>
-                    <td className="py-3 px-4 font-semibold text-[#0F294A]">
-                      {data.students.find((s) => s.id === m.student_id)?.full_name}
-                    </td>
-                    <td className="py-3 px-4">
-                      {data.subjects.find((sb) => sb.id === m.subject_id)?.name}
-                    </td>
-                    <td className="py-3 px-4 font-mono">
-                      {m.marks_obtained} / {m.max_marks}
-                    </td>
-                    <td className="py-3 px-4 font-mono font-semibold text-[#1B4170]">
-                      {computeGrade(m.marks_obtained, m.max_marks)}
-                    </td>
-                    <td className="py-3 px-4 text-[#525B66]">{m.remarks}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-3 lg:col-span-7">
+            {myLeaves.map((lv) => (
+              <div
+                key={lv.id}
+                className="bg-white border border-[#0F294A]/12 rounded-2xl p-4 space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#0F294A]">
+                    {lv.leave_type} ({lv.days_count} day{lv.days_count > 1 ? 's' : ''})
+                  </span>
+                  <span
+                    className={`font-mono font-bold ${
+                      lv.status === 'Approved'
+                        ? 'text-emerald-700'
+                        : lv.status === 'Rejected'
+                        ? 'text-rose-700'
+                        : 'text-amber-700'
+                    }`}
+                  >
+                    {lv.status.toUpperCase()}
+                  </span>
+                </div>
+                <p className="font-mono text-[#525B66]">
+                  {lv.start_date} to {lv.end_date}
+                </p>
+                <p className="text-[#1E242B]">{lv.reason}</p>
+                {lv.reviewed_by && (
+                  <p className="text-[11px] text-[#525B66]">
+                    Reviewed by {lv.reviewed_by}: {lv.reviewer_notes}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}

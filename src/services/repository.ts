@@ -1,44 +1,97 @@
 import { INITIAL_SCHOOL_DATA } from '../data/verifiedDefaults';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { canRoleAccessAccounting } from './accountingEngine';
+import {
+  loadDemoSnapshot,
+  resetDemoSnapshot,
+  saveDemoSnapshot,
+} from './demoPersistence';
 import type {
   AcademicCalendarItem,
   AcademicProgramme,
+  AcademicSession,
+  AccountingAuditLog,
   AchievementItem,
+  AdmissionApplication,
   AdmissionEnquiry,
   Announcement,
   AttendanceRecord,
   AuditLogItem,
+  CertificateTemplate,
   ContactEnquiry,
+  Department,
+  DepartmentBudget,
   DisclosureDocument,
+  DiscountConcession,
+  DocumentActivityLog,
+  EmployeeAttendanceRecord,
+  EmployeeRecord,
+  EmployeeSalaryStructure,
+  EmployeeTask,
   EnquiryStatus,
   ExaminationItem,
+  ExamReportComment,
   ExamScheduleItem,
+  ExpenseRecord,
   Facility,
   FacultyProfile,
+  FeeComponentCategory,
   FeePayment,
+  FeeReceipt,
   FeeRecord,
+  FeeReminder,
   FeeStructure,
   GalleryImage,
   HomeworkItem,
   HomeworkSubmission,
+  InventoryAsset,
+  InventoryTransaction,
+  IssuedCertificate,
+  LeaveApplication,
+  LibraryBook,
+  LibraryIssueRecord,
+  ManagedDocument,
   MarkRecord,
+  NotificationDeliveryLog,
   NotificationItem,
+  OfflinePayment,
   ParentRecord,
+  PaymentSubmission,
+  PayrollRunRecord,
+  PeriodAttendanceRecord,
   PortalMessage,
   PrincipalMessage,
+  PrincipalPermissions,
+  ReconciliationRecord,
+  RefundRequest,
+  RfidAttendanceEvent,
+  RfidCard,
+  RfidDevice,
+  RfidDeviceLog,
+  RolePermissionRule,
   SchoolClass,
   SchoolDatabaseSnapshot,
   SchoolEvent,
   SchoolSection,
   SchoolSettings,
+  SecurityLoginAttempt,
+  StudentFeeAssignment,
   StudentParentLink,
   StudentRecord,
+  StudentTransportAssignment,
   StudyMaterialItem,
   SubjectItem,
   TeacherAssignment,
   TeacherRecord,
+  TeacherSubstituteAssignment,
   TestimonialItem,
+  TimetableConstraintConfig,
   TimetableSlot,
+  TransportDriver,
+  TransportRoute,
+  TransportStop,
+  TransportVehicle,
+  UpiPaymentConfig,
   UserRole,
 } from '../types/school';
 
@@ -46,18 +99,6 @@ const PREVIEW_CONTENT_STORAGE_KEY = 'ris_cms_content_v2';
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
-}
-
-// Non-PII public website CMS snapshot only (never stores private student/parent/enquiry PII in localStorage)
-function loadLocalPublicCms(): Partial<SchoolDatabaseSnapshot> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(PREVIEW_CONTENT_STORAGE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw) as Partial<SchoolDatabaseSnapshot>;
-  } catch {
-    return {};
-  }
 }
 
 function saveLocalPublicCms(snapshot: SchoolDatabaseSnapshot): void {
@@ -91,9 +132,10 @@ export function sanitizeUrl(url: string): string {
   const trimmed = url.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('/')) return trimmed;
+  if (trimmed.startsWith('data:image/')) return trimmed;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'upi:') {
       return parsed.toString();
     }
     return '';
@@ -102,7 +144,11 @@ export function sanitizeUrl(url: string): string {
   }
 }
 
-export function exportCsvReport(filename: string, headers: string[], rows: Array<Array<string | number>>): void {
+export function exportCsvReport(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number>>
+): void {
   const escapeCell = (val: string | number) => {
     const str = String(val ?? '');
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
@@ -110,7 +156,10 @@ export function exportCsvReport(filename: string, headers: string[], rows: Array
     }
     return str;
   };
-  const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+  // Include UTF-8 BOM so Microsoft Excel preserves the Indian Rupee (₹) symbol cleanly
+  const csv =
+    '\uFEFF' +
+    [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -126,15 +175,10 @@ export const schoolRepository = {
   async fetchPublicSnapshot(): Promise<SchoolDatabaseSnapshot> {
     const base = clone(INITIAL_SCHOOL_DATA);
     if (!isSupabaseConfigured || !supabase) {
-      const saved = loadLocalPublicCms();
-      return {
-        ...base,
-        ...saved,
-        settings: saved.settings ? { ...base.settings, ...saved.settings } : base.settings,
-        principal: saved.principal ? { ...base.principal, ...saved.principal } : base.principal,
-        admissionEnquiries: inMemoryAdmissionEnquiries,
-        contactEnquiries: inMemoryContactEnquiries,
-      };
+      const demoSnapshot = await loadDemoSnapshot();
+      inMemoryAdmissionEnquiries = clone(demoSnapshot.admissionEnquiries);
+      inMemoryContactEnquiries = clone(demoSnapshot.contactEnquiries);
+      return demoSnapshot;
     }
 
     const [
@@ -218,11 +262,16 @@ export const schoolRepository = {
 
   async fetchAuthenticatedErpSnapshot(
     role: UserRole,
-    currentSnapshot: SchoolDatabaseSnapshot
+    currentSnapshot: SchoolDatabaseSnapshot,
+    teacherCanAccessFinance = false
   ): Promise<Partial<SchoolDatabaseSnapshot>> {
     if (!isSupabaseConfigured || !supabase) {
       return {};
     }
+
+    const canFetchFinance = canRoleAccessAccounting(role, teacherCanAccessFinance) || role === 'parent';
+    const canViewExecutiveFinance = role === 'super_admin' || role === 'accountant';
+    const isSuperAdminOnly = role === 'super_admin';
 
     const [
       classesRes,
@@ -247,6 +296,53 @@ export const schoolRepository = {
       messagesRes,
       notificationsRes,
       auditRes,
+      sessionsRes,
+      upiRes,
+      feeCatsRes,
+      sfaRes,
+      discountsRes,
+      submissionsPayRes,
+      offlinePayRes,
+      receiptsRes,
+      reconRes,
+      refundsRes,
+      remindersRes,
+      acctAuditRes,
+      principalPermRes,
+      admAppsRes,
+      timetableConstRes,
+      deptsRes,
+      employeesRes,
+      empAttendanceRes,
+      leaveAppsRes,
+      empTasksRes,
+      rfidDevicesRes,
+      rfidCardsRes,
+      rfidEventsRes,
+      rfidLogsRes,
+      vehiclesRes,
+      driversRes,
+      routesRes,
+      stopsRes,
+      studentTransportRes,
+      certTemplatesRes,
+      issuedCertsRes,
+      notifLogsRes,
+      examCommentsRes,
+      libBooksRes,
+      libIssuesRes,
+      subsRes,
+      periodAttRes,
+      invAssetsRes,
+      invTxRes,
+      expensesRes,
+      budgetsRes,
+      salStructRes,
+      payrollRes,
+      docsRes,
+      docLogsRes,
+      secLogsRes,
+      rolePermRes,
     ] = await Promise.all([
       supabase.from('classes').select('*').order('display_order', { ascending: true }),
       supabase.from('sections').select('*'),
@@ -269,9 +365,98 @@ export const schoolRepository = {
       supabase.from('fee_payments').select('*').order('paid_at', { ascending: false }),
       supabase.from('messages').select('*').order('created_at', { ascending: false }),
       supabase.from('notifications').select('*').order('created_at', { ascending: false }),
-      role === 'admin'
+      role === 'admin' || role === 'super_admin'
         ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50)
         : Promise.resolve({ data: currentSnapshot.auditLogs }),
+      canFetchFinance
+        ? supabase.from('academic_sessions').select('*').order('start_date', { ascending: true })
+        : Promise.resolve({ data: currentSnapshot.academicSessions }),
+      canFetchFinance
+        ? supabase.from('upi_payment_configs').select('*')
+        : Promise.resolve({ data: currentSnapshot.upiConfigs }),
+      canFetchFinance
+        ? supabase.from('fee_categories').select('*').order('display_order', { ascending: true })
+        : Promise.resolve({ data: currentSnapshot.feeCategories }),
+      canFetchFinance
+        ? supabase.from('student_fee_assignments').select('*').order('due_date', { ascending: true })
+        : Promise.resolve({ data: currentSnapshot.studentFeeAssignments }),
+      canFetchFinance
+        ? supabase.from('discounts_concessions').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.discounts }),
+      canFetchFinance
+        ? supabase.from('payment_submissions').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.paymentSubmissions }),
+      canFetchFinance
+        ? supabase.from('offline_payments').select('*').order('recorded_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.offlinePayments }),
+      canFetchFinance
+        ? supabase.from('fee_receipts').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.feeReceipts }),
+      canRoleAccessAccounting(role, teacherCanAccessFinance)
+        ? supabase.from('reconciliation_records').select('*').order('reconciled_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.reconciliationRecords }),
+      canFetchFinance
+        ? supabase.from('refund_requests').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.refundRequests }),
+      canFetchFinance
+        ? supabase.from('fee_reminders').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.feeReminders }),
+      canRoleAccessAccounting(role, teacherCanAccessFinance)
+        ? supabase.from('accounting_audit_logs').select('*').order('created_at', { ascending: false }).limit(200)
+        : Promise.resolve({ data: currentSnapshot.accountingAuditLogs }),
+      supabase.from('principal_permissions').select('*').limit(1).maybeSingle(),
+      role === 'admin' || role === 'super_admin' || role === 'principal'
+        ? supabase.from('admission_applications').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: currentSnapshot.admissionApplications }),
+      supabase.from('timetable_constraints').select('*').limit(1).maybeSingle(),
+      supabase.from('departments').select('*'),
+      supabase.from('employees').select('*'),
+      supabase.from('employee_attendance').select('*').order('date', { ascending: false }),
+      supabase.from('leave_applications').select('*').order('created_at', { ascending: false }),
+      supabase.from('employee_tasks').select('*').order('due_date', { ascending: true }),
+      supabase.from('rfid_devices').select('*'),
+      supabase.from('rfid_cards').select('*').order('issued_at', { ascending: false }),
+      supabase.from('rfid_events').select('*').order('event_timestamp', { ascending: false }).limit(400),
+      role === 'admin' || role === 'super_admin' || role === 'principal'
+        ? supabase.from('rfid_device_logs').select('*').order('created_at', { ascending: false }).limit(200)
+        : Promise.resolve({ data: currentSnapshot.rfidDeviceLogs }),
+      supabase.from('transport_vehicles').select('*'),
+      supabase.from('transport_drivers').select('*'),
+      supabase.from('transport_routes').select('*'),
+      supabase.from('transport_stops').select('*').order('stop_order', { ascending: true }),
+      supabase.from('student_transport_assignments').select('*'),
+      supabase.from('certificate_templates').select('*'),
+      supabase.from('issued_certificates').select('*').order('created_at', { ascending: false }),
+      role === 'admin' || role === 'super_admin' || role === 'principal'
+        ? supabase.from('notification_delivery_logs').select('*').order('created_at', { ascending: false }).limit(100)
+        : Promise.resolve({ data: currentSnapshot.notificationDeliveryLogs }),
+      supabase.from('exam_report_comments').select('*'),
+      supabase.from('library_books').select('*').order('title', { ascending: true }),
+      supabase.from('library_issues').select('*').order('issue_date', { ascending: false }),
+      supabase.from('teacher_substitutions').select('*').order('date', { ascending: false }),
+      supabase.from('period_attendance').select('*').order('date', { ascending: false }),
+      supabase.from('inventory_assets').select('*'),
+      supabase.from('inventory_transactions').select('*').order('transaction_date', { ascending: false }),
+      canViewExecutiveFinance
+        ? supabase.from('expenses').select('*').order('expense_date', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      canViewExecutiveFinance
+        ? supabase.from('department_budgets').select('*')
+        : Promise.resolve({ data: [] }),
+      canViewExecutiveFinance
+        ? supabase.from('employee_salary_structures').select('*')
+        : Promise.resolve({ data: [] }),
+      canViewExecutiveFinance
+        ? supabase.from('payroll_runs').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      supabase.from('managed_documents').select('*').order('created_at', { ascending: false }),
+      supabase.from('document_activity_logs').select('*').order('created_at', { ascending: false }).limit(100),
+      isSuperAdminOnly
+        ? supabase.from('security_login_attempts').select('*').order('created_at', { ascending: false }).limit(150)
+        : Promise.resolve({ data: [] }),
+      isSuperAdminOnly
+        ? supabase.from('role_permission_rules').select('*')
+        : Promise.resolve({ data: currentSnapshot.rolePermissionRules }),
     ]);
 
     return {
@@ -307,6 +492,88 @@ export const schoolRepository = {
       notifications:
         (notificationsRes.data as NotificationItem[] | null) || currentSnapshot.notifications,
       auditLogs: (auditRes.data as AuditLogItem[] | null) || currentSnapshot.auditLogs,
+      academicSessions:
+        (sessionsRes.data as AcademicSession[] | null) || currentSnapshot.academicSessions,
+      upiConfigs: (upiRes.data as UpiPaymentConfig[] | null) || currentSnapshot.upiConfigs,
+      feeCategories:
+        (feeCatsRes.data as FeeComponentCategory[] | null) || currentSnapshot.feeCategories,
+      studentFeeAssignments:
+        (sfaRes.data as StudentFeeAssignment[] | null) || currentSnapshot.studentFeeAssignments,
+      discounts: (discountsRes.data as DiscountConcession[] | null) || currentSnapshot.discounts,
+      paymentSubmissions:
+        (submissionsPayRes.data as PaymentSubmission[] | null) || currentSnapshot.paymentSubmissions,
+      offlinePayments:
+        (offlinePayRes.data as OfflinePayment[] | null) || currentSnapshot.offlinePayments,
+      feeReceipts: (receiptsRes.data as FeeReceipt[] | null) || currentSnapshot.feeReceipts,
+      reconciliationRecords:
+        (reconRes.data as ReconciliationRecord[] | null) || currentSnapshot.reconciliationRecords,
+      refundRequests: (refundsRes.data as RefundRequest[] | null) || currentSnapshot.refundRequests,
+      feeReminders: (remindersRes.data as FeeReminder[] | null) || currentSnapshot.feeReminders,
+      accountingAuditLogs:
+        (acctAuditRes.data as AccountingAuditLog[] | null) || currentSnapshot.accountingAuditLogs,
+      principalPermissions:
+        (principalPermRes.data as PrincipalPermissions | null) || currentSnapshot.principalPermissions,
+      admissionApplications:
+        (admAppsRes.data as AdmissionApplication[] | null) || currentSnapshot.admissionApplications,
+      timetableConstraints:
+        (timetableConstRes.data as TimetableConstraintConfig | null) ||
+        currentSnapshot.timetableConstraints,
+      departments: (deptsRes.data as Department[] | null) || currentSnapshot.departments,
+      employees: (employeesRes.data as EmployeeRecord[] | null) || currentSnapshot.employees,
+      employeeAttendance:
+        (empAttendanceRes.data as EmployeeAttendanceRecord[] | null) ||
+        currentSnapshot.employeeAttendance,
+      leaveApplications:
+        (leaveAppsRes.data as LeaveApplication[] | null) || currentSnapshot.leaveApplications,
+      employeeTasks: (empTasksRes.data as EmployeeTask[] | null) || currentSnapshot.employeeTasks,
+      rfidDevices: (rfidDevicesRes.data as RfidDevice[] | null) || currentSnapshot.rfidDevices,
+      rfidCards: (rfidCardsRes.data as RfidCard[] | null) || currentSnapshot.rfidCards,
+      rfidEvents: (rfidEventsRes.data as RfidAttendanceEvent[] | null) || currentSnapshot.rfidEvents,
+      rfidDeviceLogs: (rfidLogsRes.data as RfidDeviceLog[] | null) || currentSnapshot.rfidDeviceLogs,
+      transportVehicles:
+        (vehiclesRes.data as TransportVehicle[] | null) || currentSnapshot.transportVehicles,
+      transportDrivers:
+        (driversRes.data as TransportDriver[] | null) || currentSnapshot.transportDrivers,
+      transportRoutes:
+        (routesRes.data as TransportRoute[] | null) || currentSnapshot.transportRoutes,
+      transportStops: (stopsRes.data as TransportStop[] | null) || currentSnapshot.transportStops,
+      studentTransport:
+        (studentTransportRes.data as StudentTransportAssignment[] | null) ||
+        currentSnapshot.studentTransport,
+      certificateTemplates:
+        (certTemplatesRes.data as CertificateTemplate[] | null) ||
+        currentSnapshot.certificateTemplates,
+      issuedCertificates:
+        (issuedCertsRes.data as IssuedCertificate[] | null) || currentSnapshot.issuedCertificates,
+      notificationDeliveryLogs:
+        (notifLogsRes.data as NotificationDeliveryLog[] | null) ||
+        currentSnapshot.notificationDeliveryLogs,
+      examReportComments:
+        (examCommentsRes.data as ExamReportComment[] | null) || currentSnapshot.examReportComments,
+      libraryBooks:
+        (libBooksRes.data as LibraryBook[] | null) || currentSnapshot.libraryBooks,
+      libraryIssues:
+        (libIssuesRes.data as LibraryIssueRecord[] | null) || currentSnapshot.libraryIssues,
+      substituteAssignments:
+        (subsRes.data as TeacherSubstituteAssignment[] | null) ||
+        currentSnapshot.substituteAssignments,
+      periodAttendance:
+        (periodAttRes.data as PeriodAttendanceRecord[] | null) || currentSnapshot.periodAttendance,
+      inventoryAssets:
+        (invAssetsRes.data as InventoryAsset[] | null) || currentSnapshot.inventoryAssets,
+      inventoryTransactions:
+        (invTxRes.data as InventoryTransaction[] | null) || currentSnapshot.inventoryTransactions,
+      expenses: (expensesRes.data as ExpenseRecord[] | null) || [],
+      departmentBudgets: (budgetsRes.data as DepartmentBudget[] | null) || [],
+      salaryStructures: (salStructRes.data as EmployeeSalaryStructure[] | null) || [],
+      payrollRuns: (payrollRes.data as PayrollRunRecord[] | null) || [],
+      managedDocuments:
+        (docsRes.data as ManagedDocument[] | null) || currentSnapshot.managedDocuments,
+      documentActivityLogs:
+        (docLogsRes.data as DocumentActivityLog[] | null) || currentSnapshot.documentActivityLogs,
+      securityLoginAttempts: (secLogsRes.data as SecurityLoginAttempt[] | null) || [],
+      rolePermissionRules:
+        (rolePermRes.data as RolePermissionRule[] | null) || currentSnapshot.rolePermissionRules,
     };
   },
 
@@ -375,10 +642,13 @@ export const schoolRepository = {
     if (!isSupabaseConfigured || !supabase) {
       const id = crypto.randomUUID ? crypto.randomUUID() : `adm-${Date.now()}`;
       const now = new Date().toISOString();
-      inMemoryAdmissionEnquiries = [
-        { ...payload, id, internal_notes: '', created_at: now, updated_at: now },
-        ...inMemoryAdmissionEnquiries,
-      ];
+      const record: AdmissionEnquiry = { ...payload, id, internal_notes: '', created_at: now, updated_at: now };
+      inMemoryAdmissionEnquiries = [record, ...inMemoryAdmissionEnquiries];
+      const snapshot = await loadDemoSnapshot();
+      await saveDemoSnapshot({
+        ...snapshot,
+        admissionEnquiries: [record, ...snapshot.admissionEnquiries],
+      });
       return { ok: true, referenceId: id.slice(0, 8).toUpperCase() };
     }
 
@@ -419,10 +689,13 @@ export const schoolRepository = {
     if (!isSupabaseConfigured || !supabase) {
       const id = crypto.randomUUID ? crypto.randomUUID() : `con-${Date.now()}`;
       const now = new Date().toISOString();
-      inMemoryContactEnquiries = [
-        { ...payload, id, internal_notes: '', created_at: now, updated_at: now },
-        ...inMemoryContactEnquiries,
-      ];
+      const record: ContactEnquiry = { ...payload, id, internal_notes: '', created_at: now, updated_at: now };
+      inMemoryContactEnquiries = [record, ...inMemoryContactEnquiries];
+      const snapshot = await loadDemoSnapshot();
+      await saveDemoSnapshot({
+        ...snapshot,
+        contactEnquiries: [record, ...snapshot.contactEnquiries],
+      });
       return { ok: true, referenceId: id.slice(0, 8).toUpperCase() };
     }
 
@@ -434,7 +707,24 @@ export const schoolRepository = {
   persistPublicCms(snapshot: SchoolDatabaseSnapshot): void {
     if (!isSupabaseConfigured) {
       saveLocalPublicCms(snapshot);
+      void saveDemoSnapshot(snapshot);
     }
+  },
+
+  async persistDemoFullSnapshot(snapshot: SchoolDatabaseSnapshot): Promise<void> {
+    if (!isSupabaseConfigured) {
+      await saveDemoSnapshot(snapshot);
+    }
+  },
+
+  async resetDemoWorkspace(): Promise<SchoolDatabaseSnapshot> {
+    if (isSupabaseConfigured) {
+      throw new Error('Cannot reset demo data while Production Mode is active.');
+    }
+    const fresh = await resetDemoSnapshot();
+    inMemoryAdmissionEnquiries = clone(fresh.admissionEnquiries);
+    inMemoryContactEnquiries = clone(fresh.contactEnquiries);
+    return fresh;
   },
 
   async updateSettings(next: SchoolSettings): Promise<SchoolSettings> {
@@ -608,5 +898,55 @@ export const schoolRepository = {
 
     const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
     return data.publicUrl;
+  },
+
+  async uploadPaymentScreenshot(file: File): Promise<{ path: string; signedUrl: string }> {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      throw new Error('Only JPG, PNG, WebP images or PDF screenshots are permitted.');
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('Payment screenshot must be 5 MB or smaller.');
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Unable to read payment screenshot.'));
+        reader.readAsDataURL(file);
+      });
+      return {
+        path: `preview/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
+        signedUrl: dataUrl,
+      };
+    }
+
+    const safeExt = file.name.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') || 'png';
+    const filePath = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+
+    const { error } = await supabase.storage.from('payment-screenshots').upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+    });
+    if (error) throw new Error(error.message);
+
+    const { data, error: signErr } = await supabase.storage
+      .from('payment-screenshots')
+      .createSignedUrl(filePath, 3600);
+    if (signErr) throw new Error(signErr.message);
+
+    return { path: filePath, signedUrl: data.signedUrl };
+  },
+
+  async getSignedScreenshotUrl(path: string, fallbackUrl = ''): Promise<string> {
+    if (!path || path.startsWith('preview/') || !isSupabaseConfigured || !supabase) {
+      return fallbackUrl;
+    }
+    const { data, error } = await supabase.storage
+      .from('payment-screenshots')
+      .createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) return fallbackUrl;
+    return data.signedUrl;
   },
 };

@@ -4,11 +4,14 @@ import { ArrowRight } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/Header';
 import { PageTransition } from '../components/MotionPrimitives';
+import { useAuth } from '../context/AuthContext';
 import { useSchoolData } from '../context/SchoolDataContext';
 
 export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
   const { data } = useSchoolData();
+  const { isSupabaseMode } = useAuth();
+  const isDemoMode = !isSupabaseMode;
   const banner = data.settings.home_content.admissionsOpenBanner;
 
   return (
@@ -41,6 +44,26 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
       )}
 
       <Header />
+
+      {isDemoMode && (
+        <div className="bg-[#ECE9DF] border-b border-[#0F294A]/10 text-[11px] text-[#0F294A]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <p>
+              <strong>Demo Mode Active</strong> · Offline-capable school preview persisted locally in
+              your browser
+            </p>
+            <div className="flex items-center gap-3 font-semibold">
+              <Link to="/demo-accounts" className="hover:underline whitespace-nowrap shrink-0">
+                8 Demo Portals
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/config" className="hover:underline whitespace-nowrap shrink-0">
+                Production Config
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main id="main-content" className="flex-1">
         <PageTransition routeKey={pathname}>{children}</PageTransition>

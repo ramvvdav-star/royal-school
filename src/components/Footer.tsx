@@ -139,7 +139,17 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to="/login" className="text-[#D4AD60] hover:text-white transition-colors font-medium">
-                  School ERP Login (4 Portals)
+                  School ERP Login (8 Portals)
+                </Link>
+              </li>
+              <li>
+                <Link to="/demo-accounts" className="hover:text-white transition-colors">
+                  Demo Accounts Directory
+                </Link>
+              </li>
+              <li>
+                <Link to="/config" className="hover:text-white transition-colors">
+                  System Config &amp; Readiness
                 </Link>
               </li>
             </ul>

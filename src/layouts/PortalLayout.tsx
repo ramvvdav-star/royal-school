@@ -5,6 +5,7 @@ import { ExternalLink, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSchoolData } from '../context/SchoolDataContext';
 import { NotificationCentre } from '../components/NotificationCentre';
+import { ConnectionBadge, OfflineStatusBanner, PWAInstallButton } from '../components/PwaControls';
 import { SchoolCrest } from '../components/SchoolCrest';
 
 export interface PortalNavItem {
@@ -42,16 +43,25 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
     if (user && syncedRoleRef.current !== `${user.role}:${user.mode}`) {
       syncedRoleRef.current = `${user.role}:${user.mode}`;
       if (user.mode === 'supabase') {
-        void syncErpForRole(user.role);
+        const matchedTeacher =
+          user.role === 'teacher'
+            ? data.teachers.find((t) => t.id === user.linkedEntityId || t.user_id === user.id)
+            : undefined;
+        void syncErpForRole(user.role, Boolean(matchedTeacher?.can_access_finance));
       }
     }
-  }, [user, syncErpForRole]);
+  }, [user, syncErpForRole, data.teachers]);
 
   const roleLabels: Record<string, string> = {
+    super_admin: 'Super Admin Command Center',
     admin: 'Administrator Portal',
+    accountant: 'Accountant Portal',
+    principal: 'Principal Oversight Portal',
     teacher: 'Teacher Portal',
     parent: 'Parent Portal',
     student: 'Student Portal',
+    librarian: 'Librarian Portal',
+    employee: 'Employee & HR Portal',
   };
 
   return (
@@ -130,6 +140,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
+        <OfflineStatusBanner />
         {/* Top Portal Header */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#0F294A]/12 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 no-print">
           <div className="flex items-center gap-3 min-w-0">
@@ -151,6 +162,10 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
 
           <div className="flex items-center gap-3 shrink-0">
             {headerRightExtra}
+            <div className="hidden md:flex items-center gap-2">
+              <ConnectionBadge />
+              <PWAInstallButton compact />
+            </div>
             {user && (
               <NotificationCentre
                 role={user.role}
@@ -170,21 +185,32 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           </div>
         </header>
 
-        {/* Preview / Sample Data Notice */}
+        {/* Demo Mode vs Production Mode Notice */}
         {user && user.mode !== 'supabase' && (
           <div className="bg-[#ECE9DF] border-b border-[#D4AD60]/40 px-4 sm:px-6 lg:px-8 py-2 text-xs text-[#0F294A] flex flex-wrap items-center justify-between gap-2 no-print">
-            <p>
-              <strong>Sample Data — Preview Mode:</strong> Changes across Admin, Teacher, Parent,
-              and Student portals synchronize live in this browser session. Configure{' '}
-              <code className="font-mono">VITE_SUPABASE_URL</code> for live school Postgres
-              persistence.
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-[#0F294A] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#D4AD60]">
+                DEMO MODE
+              </span>
+              <span>
+                Local persistent demo database active across all 9 roles. Simulated payments,
+                simulated payroll runs, and simulated RFID events are marked accordingly.
+              </span>
             </p>
-            <Link
-              to="/login"
-              className="font-semibold underline underline-offset-4 whitespace-nowrap"
-            >
-              Switch Portal Role
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/demo-accounts"
+                className="font-semibold underline underline-offset-4 whitespace-nowrap"
+              >
+                Demo Accounts
+              </Link>
+              <Link
+                to="/config"
+                className="font-semibold underline underline-offset-4 whitespace-nowrap"
+              >
+                Production Setup
+              </Link>
+            </div>
           </div>
         )}
 

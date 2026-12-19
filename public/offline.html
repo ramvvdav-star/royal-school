@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline | Royal International School</title>
+    <meta name="theme-color" content="#0F294A" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: #F7F6F1;
+        color: #1E242B;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        max-width: 480px;
+        width: 100%;
+        background: #FFFFFF;
+        border: 1px solid #E2DDD0;
+        border-radius: 16px;
+        padding: 32px;
+        box-shadow: 0 12px 32px -12px rgba(15, 41, 74, 0.14);
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        background: #0F294A;
+        color: #D4AD60;
+        border-radius: 6px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-family: Georgia, serif;
+        font-size: 26px;
+        color: #0F294A;
+      }
+      p {
+        margin: 0 0 16px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #4A5568;
+      }
+      .note {
+        background: #F7F6F1;
+        border: 1px solid #E2DDD0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 12px;
+        color: #334155;
+        margin-bottom: 20px;
+      }
+      button {
+        appearance: none;
+        border: 0;
+        background: #0F294A;
+        color: #FFFFFF;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 12px 20px;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-right: 8px;
+      }
+      a {
+        display: inline-block;
+        color: #0F294A;
+        font-weight: 600;
+        font-size: 14px;
+        text-decoration: none;
+        padding: 12px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge">Network Offline</div>
+      <h1>Royal International School</h1>
+      <p>
+        You appear to be offline. Public school shell assets remain available, while live ERP portals, student attendance, fee transactions, and examination data require an active connection.
+      </p>
+      <div class="note">
+        <strong>Security Boundary:</strong> Financial ledgers, student records, and authentication tokens are never stored in offline service-worker caches.
+      </div>
+      <button type="button" onclick="window.location.reload()">Reconnect &amp; Retry</button>
+      <a href="/">Go Home</a>
+    </main>
+  </body>
+</html>

@@ -3,10 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
+  Briefcase,
+  Calculator,
   GraduationCap,
   KeyRound,
   Lock,
+  ShieldAlert,
   ShieldCheck,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -24,37 +28,72 @@ const ROLE_CARDS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
+    role: 'super_admin',
+    title: 'Super Admin',
+    subtitle: 'Full institutional authority, Principal permissions matrix, RFID & system settings',
+    samplePersona: 'Super Administrator',
+    icon: ShieldAlert,
+  },
+  {
     role: 'admin',
     title: 'Administrator',
-    subtitle: 'Full school ERP, student/faculty records, fees, exams & website CMS',
+    subtitle: 'Full school ERP, admissions, timetable, RFID, HR, transport & website CMS',
     samplePersona: 'School Administrator',
     icon: ShieldCheck,
   },
   {
+    role: 'accountant',
+    title: 'Accountant',
+    subtitle: 'UPI verification, component fees, offline receipts, reconciliation & reports',
+    samplePersona: 'R. K. Bansal (Accounts Officer)',
+    icon: Calculator,
+  },
+  {
+    role: 'principal',
+    title: 'Principal',
+    subtitle: 'Executive oversight, leave/certificate approvals, RFID monitor & analytics',
+    samplePersona: 'Shalini Chhibber (Principal)',
+    icon: Briefcase,
+  },
+  {
     role: 'teacher',
     title: 'Teacher',
-    subtitle: 'Assigned classes, attendance marking, homework grading & marks entry',
+    subtitle: 'Assigned classes, attendance marking, homework grading, marks & leave requests',
     samplePersona: 'Ananya Sharma (TGT Mathematics)',
     icon: GraduationCap,
   },
   {
     role: 'parent',
     title: 'Parent',
-    subtitle: 'Multi-child switcher, attendance, report cards, fees & notices',
+    subtitle: 'Multi-child fee ledger, UPI proof upload, receipts, RFID gate logs & transport',
     samplePersona: 'Sunita & Rajesh Kapoor (2 children)',
     icon: Users,
   },
   {
     role: 'student',
     title: 'Student',
-    subtitle: 'Timetable, study materials, homework submission & published results',
+    subtitle: 'Timetable, study materials, homework, results, RFID gate activity & bus route',
     samplePersona: 'Aryan Kapoor (Class X – A)',
     icon: BookOpen,
+  },
+  {
+    role: 'librarian',
+    title: 'Librarian',
+    subtitle: 'Book catalog, barcode labels, student & staff book circulation & overdue fines',
+    samplePersona: 'Neha Joshi (Senior Librarian)',
+    icon: BookOpen,
+  },
+  {
+    role: 'employee',
+    title: 'Employee / Staff',
+    subtitle: 'Staff attendance, leave applications, assigned HR tasks & service certificates',
+    samplePersona: 'Vikram Singh (Transport & Admin)',
+    icon: UserCog,
   },
 ];
 
 export const PortalLoginPage: React.FC = () => {
-  const { data } = useSchoolData();
+  const { data, logSecurityLoginAttempt } = useSchoolData();
   const {
     user,
     isSupabaseMode,
@@ -70,7 +109,18 @@ export const PortalLoginPage: React.FC = () => {
 
   const initialRoleParam = searchParams.get('role') as UserRole | null;
   const [selectedRole, setSelectedRole] = useState<UserRole>(
-    initialRoleParam && ['admin', 'teacher', 'parent', 'student'].includes(initialRoleParam)
+    initialRoleParam &&
+      [
+        'super_admin',
+        'admin',
+        'accountant',
+        'principal',
+        'teacher',
+        'parent',
+        'student',
+        'librarian',
+        'employee',
+      ].includes(initialRoleParam)
       ? initialRoleParam
       : 'admin'
   );
@@ -108,16 +158,57 @@ export const PortalLoginPage: React.FC = () => {
 
       if (isSupabaseMode) {
         const loggedIn = await signInWithSupabase(email, password, selectedRole);
+        await logSecurityLoginAttempt({
+          id: `sec-${Date.now()}`,
+          email,
+          attempted_role: selectedRole,
+          status: 'Success',
+          ip_hint: 'browser-client',
+          user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+          reason: 'Authenticated via Supabase session',
+          created_at: new Date().toISOString(),
+        });
         navigate(getPortalPathForRole(loggedIn.role), { replace: true });
       } else if (hasClaimed) {
         const loggedIn = await signInSessionPassphrase(selectedRole, email, password);
+        await logSecurityLoginAttempt({
+          id: `sec-${Date.now()}`,
+          email,
+          attempted_role: selectedRole,
+          status: 'Success',
+          ip_hint: 'browser-client',
+          user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+          reason: 'Demo Mode session passphrase verified',
+          created_at: new Date().toISOString(),
+        });
         navigate(getPortalPathForRole(loggedIn.role), { replace: true });
       } else {
         const loggedIn = await claimSessionCredentials(selectedRole, email, password);
+        await logSecurityLoginAttempt({
+          id: `sec-${Date.now()}`,
+          email,
+          attempted_role: selectedRole,
+          status: 'Success',
+          ip_hint: 'browser-client',
+          user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+          reason: 'Demo Mode session passphrase claimed',
+          created_at: new Date().toISOString(),
+        });
         navigate(getPortalPathForRole(loggedIn.role), { replace: true });
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in.');
+      const msg = err instanceof Error ? err.message : 'Unable to sign in.';
+      await logSecurityLoginAttempt({
+        id: `sec-${Date.now()}`,
+        email: email || 'unknown',
+        attempted_role: selectedRole,
+        status: 'Failed',
+        ip_hint: 'browser-client',
+        user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+        reason: msg,
+        created_at: new Date().toISOString(),
+      });
+      setErrorMsg(msg);
     } finally {
       setSubmitting(false);
     }
@@ -125,6 +216,16 @@ export const PortalLoginPage: React.FC = () => {
 
   const handleEnterSampleWorkspace = () => {
     const loggedIn = enterSamplePortal(selectedRole);
+    void logSecurityLoginAttempt({
+      id: `sec-${Date.now()}`,
+      email: loggedIn.email,
+      attempted_role: loggedIn.role,
+      status: 'Success',
+      ip_hint: 'browser-client',
+      user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+      reason: 'Entered Sample Demo Workspace',
+      created_at: new Date().toISOString(),
+    });
     navigate(getPortalPathForRole(loggedIn.role), { replace: true });
   };
 
@@ -144,9 +245,29 @@ export const PortalLoginPage: React.FC = () => {
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Return to School Website</span>
           </Link>
-          <span className="text-xs font-mono text-[#F7F6F1]/75">
-            CBSE Aff. No. {data.settings.affiliation_number} · DOE ID {data.settings.doe_school_id}
-          </span>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <Link
+              to="/demo-accounts"
+              className="text-[#F7F6F1]/90 hover:text-[#D4AD60] font-semibold transition-colors"
+            >
+              Demo Accounts (9 Roles)
+            </Link>
+            <span aria-hidden="true" className="text-[#F7F6F1]/40">
+              ·
+            </span>
+            <Link
+              to="/config"
+              className="text-[#F7F6F1]/90 hover:text-[#D4AD60] font-semibold transition-colors"
+            >
+              System Config
+            </Link>
+            <span aria-hidden="true" className="text-[#F7F6F1]/40 hidden sm:inline">
+              ·
+            </span>
+            <span className="font-mono text-[#F7F6F1]/75 hidden sm:inline">
+              CBSE Aff. No. {data.settings.affiliation_number} · DOE ID {data.settings.doe_school_id}
+            </span>
+          </div>
         </div>
 
         <motion.div
@@ -163,7 +284,7 @@ export const PortalLoginPage: React.FC = () => {
                 <p className="font-serif text-lg font-semibold text-[#0F294A]">
                   {data.settings.school_name}
                 </p>
-                <p className="text-xs text-[#525B66]">Unified 4-Portal ERP Platform</p>
+                <p className="text-xs text-[#525B66]">Unified School ERP &amp; Finance Platform</p>
               </div>
             </div>
 
@@ -242,7 +363,7 @@ export const PortalLoginPage: React.FC = () => {
                         Persona: {activeRoleCard.samplePersona}
                       </p>
                       <p className="text-xs text-[#525B66] mt-1">
-                        Explore and test live synchronization across all 4 portals with sample data.
+                        Explore and test live synchronization across all portals with sample data.
                       </p>
                     </div>
                   </div>

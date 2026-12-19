@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Link2, Plus, Search, Trash2, UserPlus } from 'lucide-react';
+import { PaginationBar } from '../../../components/erp/PaginationBar';
 import { ConfirmModal } from '../../../components/MotionPrimitives';
 import { useAuth } from '../../../context/AuthContext';
 import { useSchoolData } from '../../../context/SchoolDataContext';
@@ -35,6 +36,8 @@ export const AdminAcademicPeopleTab: React.FC<{
 
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('all');
+  const [studentPage, setStudentPage] = useState(1);
+  const [studentPageSize, setStudentPageSize] = useState(25);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
     kind: 'student' | 'teacher';
@@ -157,6 +160,7 @@ export const AdminAcademicPeopleTab: React.FC<{
         .filter(Boolean),
       can_edit_attendance: true,
       can_message_parents: true,
+      can_access_finance: false,
       attendance_status_today: 'Present',
       is_active: true,
       is_sample: false,
@@ -232,6 +236,14 @@ export const AdminAcademicPeopleTab: React.FC<{
       const matchClass = classFilter === 'all' || s.class_id === classFilter;
       return matchQuery && matchClass;
     });
+
+    const pagedStudents = filteredStudents.slice(
+      (studentPage - 1) * studentPageSize,
+      studentPage * studentPageSize
+    );
+    const activeRfidByStudent = new Map(
+      data.rfidCards.filter((c) => c.status === 'Active').map((c) => [c.student_id, c.card_uid])
+    );
 
     const selectedStudent = data.students.find((s) => s.id === selectedStudentId) || null;
 
@@ -397,13 +409,16 @@ export const AdminAcademicPeopleTab: React.FC<{
               </tr>
             </thead>
             <tbody className="divide-y divide-[#0F294A]/10">
-              {filteredStudents.map((stu) => (
+              {pagedStudents.map((stu) => (
                 <tr key={stu.id} className="hover:bg-[#F7F6F1]/50">
                   <td className="py-3 px-4 font-mono text-[#0F294A]">{stu.admission_number}</td>
                   <td className="py-3 px-4">
                     <p className="font-semibold text-[#0F294A]">{stu.full_name}</p>
                     <p className="text-[11px] text-[#525B66]">
-                      Roll #{stu.roll_number} · {stu.is_sample ? 'Sample Record' : 'School Record'}
+                      Roll #{stu.roll_number} · {stu.is_sample ? 'Demo Record' : 'School Record'}
+                      {activeRfidByStudent.get(stu.id)
+                        ? ` · RFID ${activeRfidByStudent.get(stu.id)}`
+                        : ''}
                     </p>
                   </td>
                   <td className="py-3 px-4">
@@ -447,6 +462,17 @@ export const AdminAcademicPeopleTab: React.FC<{
               ))}
             </tbody>
           </table>
+          <PaginationBar
+            totalItems={filteredStudents.length}
+            pageSize={studentPageSize}
+            currentPage={studentPage}
+            onPageChange={setStudentPage}
+            onPageSizeChange={(sz) => {
+              setStudentPageSize(sz);
+              setStudentPage(1);
+            }}
+            label="students"
+          />
         </div>
 
         {selectedStudent && (
@@ -636,6 +662,16 @@ export const AdminAcademicPeopleTab: React.FC<{
                     }
                   />
                   <span>Can Message Parents</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(tch.can_access_finance)}
+                    onChange={(e) =>
+                      void upsertTeacher({ ...tch, can_access_finance: e.target.checked })
+                    }
+                  />
+                  <span>Finance Access (Off by default)</span>
                 </label>
                 <select
                   value={tch.attendance_status_today}

@@ -13,9 +13,15 @@ export const NotificationCentre: React.FC<{
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const visibleNotes = data.notifications.filter(
-    (n) => n.target_role === 'all' || n.target_role === role
-  );
+  const priorityWeight = (p?: string) => (p === 'Urgent' ? 3 : p === 'Important' ? 2 : 1);
+  const visibleNotes = data.notifications
+    .filter((n) => n.target_role === 'all' || n.target_role === role)
+    .sort((a, b) => {
+      if (a.is_read !== b.is_read) return a.is_read ? 1 : -1;
+      const pw = priorityWeight(b.priority) - priorityWeight(a.priority);
+      if (pw !== 0) return pw;
+      return b.created_at.localeCompare(a.created_at);
+    });
   const unreadCount = visibleNotes.filter((n) => !n.is_read).length;
 
   const categories = ['All', ...Array.from(new Set(visibleNotes.map((n) => n.category)))];
@@ -65,7 +71,7 @@ export const NotificationCentre: React.FC<{
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute right-0 mt-2 w-[340px] sm:w-[400px] bg-white rounded-2xl border border-[#0F294A]/15 shadow-2xl z-50 overflow-hidden"
+            className="absolute right-0 mt-2 w-[340px] sm:w-[420px] bg-white rounded-2xl border border-[#0F294A]/15 shadow-2xl z-50 overflow-hidden"
           >
             <div className="px-4 py-3 bg-[#0F294A] text-white flex items-center justify-between gap-3">
               <div>
@@ -79,7 +85,7 @@ export const NotificationCentre: React.FC<{
                   <button
                     type="button"
                     onClick={() => void markAllNotificationsRead(role)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-white cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Mark all read</span>
@@ -102,7 +108,7 @@ export const NotificationCentre: React.FC<{
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                     categoryFilter === cat
                       ? 'bg-[#0F294A] text-white'
                       : 'bg-white text-[#525B66] hover:text-[#0F294A]'
@@ -119,7 +125,7 @@ export const NotificationCentre: React.FC<{
                   No notifications in this category.
                 </p>
               ) : (
-                filtered.slice(0, 25).map((note) => (
+                filtered.slice(0, 30).map((note) => (
                   <div
                     key={note.id}
                     className={`p-3.5 transition-colors ${
@@ -127,15 +133,35 @@ export const NotificationCentre: React.FC<{
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B68F43]">
-                        {note.category}
-                      </span>
-                      <span className="text-[11px] font-mono text-[#525B66]">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B68F43]">
+                          {note.category}
+                        </span>
+                        {note.priority && note.priority !== 'Normal' && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              note.priority === 'Urgent'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {note.priority}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-mono tabular-nums text-[#525B66]">
                         {note.created_at.slice(0, 10)}
                       </span>
                     </div>
                     <p className="mt-1 text-sm font-semibold text-[#0F294A]">{note.title}</p>
                     <p className="mt-0.5 text-xs text-[#525B66] leading-relaxed">{note.body}</p>
+                    {(note.sender_name || (note.channels && note.channels.length > 0)) && (
+                      <p className="mt-1 text-[10px] font-mono text-[#525B66]">
+                        {note.sender_name ? `From: ${note.sender_name}` : ''}
+                        {note.sender_name && note.channels?.length ? ' · ' : ''}
+                        {note.channels?.length ? `Channels: ${note.channels.join(', ')}` : ''}
+                      </p>
+                    )}
                     <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
                       {!note.is_read ? (
                         <button
@@ -169,7 +195,7 @@ export const NotificationCentre: React.FC<{
 
             <div className="px-4 py-2.5 bg-[#F7F6F1] border-t border-[#0F294A]/10 flex items-center gap-2 text-[11px] text-[#525B66]">
               <MailCheck className="w-3.5 h-3.5 text-[#0F294A] shrink-0" aria-hidden="true" />
-              <span>Email/SMS gateway webhook ready via Supabase Edge Functions.</span>
+              <span>Push, Email &amp; WhatsApp routed server-side in Production (simulated in Demo Mode).</span>
             </div>
           </motion.div>
         )}

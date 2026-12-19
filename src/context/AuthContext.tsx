@@ -35,47 +35,92 @@ async function digestCredentials(email: string, passphrase: string): Promise<str
     .join('');
 }
 
-const SAMPLE_PERSONAS: Record<UserRole, Omit<PortalUser, 'mode'>> = {
+export const SAMPLE_PERSONAS: Record<UserRole, Omit<PortalUser, 'mode'>> = {
+  super_admin: {
+    id: 'sample-super-admin-1',
+    email: 'superadmin.sample@royalinternationalschooldelhi.in',
+    fullName: 'Super Administrator (Demo Session)',
+    role: 'super_admin',
+    linkedEntityId: 'super-admin-1',
+  },
   admin: {
     id: 'sample-admin-1',
     email: 'admin.sample@royalinternationalschooldelhi.in',
-    fullName: 'School Administrator (Sample Session)',
+    fullName: 'School Administrator (Demo Session)',
     role: 'admin',
     linkedEntityId: 'admin-1',
+  },
+  accountant: {
+    id: 'sample-accountant-1',
+    email: 'accounts.sample@royalinternationalschooldelhi.in',
+    fullName: 'R. K. Bansal — School Accountant (Demo Session)',
+    role: 'accountant',
+    linkedEntityId: 'acc-1',
+  },
+  principal: {
+    id: 'sample-principal-1',
+    email: 'principal.sample@royalinternationalschooldelhi.in',
+    fullName: 'Shalini Chhibber — Principal (Demo Session)',
+    role: 'principal',
+    linkedEntityId: 'pri-1',
   },
   teacher: {
     id: 'sample-teacher-1',
     email: 'teacher.sample@royalinternationalschooldelhi.in',
-    fullName: 'Ananya Sharma (Sample Teacher)',
+    fullName: 'Ananya Sharma (Demo Teacher)',
     role: 'teacher',
     linkedEntityId: 'tch-1',
   },
   parent: {
     id: 'sample-parent-1',
     email: 'parent.sample@royalinternationalschooldelhi.in',
-    fullName: 'Sunita & Rajesh Kapoor (Sample Parent)',
+    fullName: 'Sunita & Rajesh Kapoor (Demo Parent)',
     role: 'parent',
     linkedEntityId: 'par-1',
   },
   student: {
     id: 'sample-student-1',
     email: 'student.sample@royalinternationalschooldelhi.in',
-    fullName: 'Aryan Kapoor (Sample Student)',
+    fullName: 'Aryan Kapoor (Demo Student)',
     role: 'student',
     linkedEntityId: 'stu-1',
+  },
+  librarian: {
+    id: 'sample-librarian-1',
+    email: 'librarian.sample@royalinternationalschooldelhi.in',
+    fullName: 'Neha Joshi — School Librarian (Demo Session)',
+    role: 'librarian',
+    linkedEntityId: 'emp-2',
+  },
+  employee: {
+    id: 'sample-employee-1',
+    email: 'employee.sample@royalinternationalschooldelhi.in',
+    fullName: 'Ramesh Kulkarni — Office Coordinator (Demo Employee)',
+    role: 'employee',
+    linkedEntityId: 'emp-1',
   },
 };
 
 export function getPortalPathForRole(role: UserRole): string {
   switch (role) {
+    case 'super_admin':
+      return '/portal/super-admin';
     case 'admin':
       return '/portal/admin';
+    case 'accountant':
+      return '/portal/accountant';
+    case 'principal':
+      return '/portal/principal';
     case 'teacher':
       return '/portal/teacher';
     case 'parent':
       return '/portal/parent';
     case 'student':
       return '/portal/student';
+    case 'librarian':
+      return '/portal/librarian';
+    case 'employee':
+      return '/portal/employee';
   }
 }
 
@@ -139,6 +184,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .eq('user_id', sessionUser.id)
             .maybeSingle();
           if (stu?.id) linkedEntityId = stu.id;
+        } else if (role === 'employee' || role === 'librarian') {
+          const { data: emp } = await client
+            .from('employees')
+            .select('id')
+            .eq('user_id', sessionUser.id)
+            .maybeSingle();
+          if (emp?.id) linkedEntityId = emp.id;
         }
 
         if (mounted) {
@@ -231,6 +283,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     email: string,
     passphrase: string
   ): Promise<PortalUser> => {
+    if (isSupabaseConfigured) {
+      throw new Error('Demo session credentials are disabled in Production Mode.');
+    }
     if (claimedCredentials[role]) {
       throw new Error(`A session passphrase is already claimed for ${role}.`);
     }
@@ -260,6 +315,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     email: string,
     passphrase: string
   ): Promise<PortalUser> => {
+    if (isSupabaseConfigured) {
+      throw new Error('Demo passphrase sign-in is disabled in Production Mode.');
+    }
     const claimed = claimedCredentials[role];
     if (!claimed) {
       throw new Error('No session credentials claimed for this role yet.');
@@ -279,6 +337,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const enterSamplePortal = (role: UserRole): PortalUser => {
+    if (isSupabaseConfigured) {
+      throw new Error('Demo accounts cannot be used when Production Mode (Supabase) is active.');
+    }
     const persona = SAMPLE_PERSONAS[role];
     const sampleUser: PortalUser = {
       ...persona,

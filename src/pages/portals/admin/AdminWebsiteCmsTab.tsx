@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Send, Trash2, Upload } from 'lucide-react';
+import { Eye, Send, Trash2, Upload } from 'lucide-react';
 import { ConfirmModal } from '../../../components/MotionPrimitives';
 import { useAuth } from '../../../context/AuthContext';
 import { useSchoolData } from '../../../context/SchoolDataContext';
@@ -45,6 +45,7 @@ export const AdminWebsiteCmsTab: React.FC<{
 
   const [settingsDraft, setSettingsDraft] = useState<SchoolSettings>(data.settings);
   const [principalDraft, setPrincipalDraft] = useState<PrincipalMessage>(data.principal);
+  const [showCmsPreview, setShowCmsPreview] = useState(false);
   const [cmsSubTab, setCmsSubTab] = useState<
     'identity' | 'notices' | 'events_gallery' | 'faculty'
   >('identity');
@@ -484,12 +485,48 @@ export const AdminWebsiteCmsTab: React.FC<{
             />
           </div>
 
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-lg bg-[#0F294A] text-white font-semibold hover:bg-[#1B4170] cursor-pointer"
-          >
-            Publish Website Changes
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowCmsPreview((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#0F294A]/25 text-[#0F294A] font-semibold hover:bg-slate-50 cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              {showCmsPreview ? 'Hide Live Draft Preview' : 'Preview Before Publishing'}
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-lg bg-[#0F294A] text-white font-semibold hover:bg-[#1B4170] cursor-pointer"
+            >
+              Publish Website Changes
+            </button>
+          </div>
+
+          {showCmsPreview && (
+            <div className="rounded-xl border border-[#D4AD60] bg-[#FBF9F4] p-5 space-y-3">
+              <div className="bg-[#0F294A] text-white px-4 py-2 rounded-lg text-center font-semibold">
+                {settingsDraft.home_content.admissionsOpenBanner}
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-[#9E782F] font-semibold">
+                  Hero Banner Preview — {settingsDraft.school_name}
+                </p>
+                <h4 className="font-serif text-xl font-bold text-[#0F294A] mt-1">
+                  {settingsDraft.home_content.heroHeading}
+                </h4>
+                <p className="text-slate-600 mt-1">
+                  Phone: <span className="font-mono">{settingsDraft.phone}</span> • Email:{' '}
+                  <span className="font-mono">{settingsDraft.email}</span>
+                </p>
+              </div>
+              <div className="border-t border-slate-200 pt-3">
+                <p className="font-semibold text-[#0F294A]">
+                  Principal&apos;s Message ({principalDraft.principal_name}):
+                </p>
+                <p className="text-slate-700 mt-1">{principalDraft.message_body}</p>
+              </div>
+            </div>
+          )}
         </form>
       )}
 

@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { getPortalPathForRole } from '../context/AuthContext';
 import { useSchoolData } from '../context/SchoolDataContext';
 import { SchoolCrest } from './SchoolCrest';
+import { PWAInstallButton } from './PwaControls';
 
 interface NavGroup {
   label: string;
@@ -201,8 +202,11 @@ export const Header: React.FC = () => {
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Portal CTA + Mobile Drawer Toggle */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: PWA Install + Single Primary Portal CTA + Mobile Drawer Toggle */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="hidden md:block">
+            <PWAInstallButton compact />
+          </div>
           <Link
             to={portalHref}
             className="hidden sm:inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold tracking-wider uppercase bg-[#0F294A] text-white hover:bg-[#1B4170] transition-colors whitespace-nowrap shrink-0 shadow-sm"
