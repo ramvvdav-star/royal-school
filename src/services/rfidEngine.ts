@@ -451,3 +451,82 @@ export function processRfidScanEvent(input: ProcessRfidTapInput): ProcessRfidTap
     updatedDevice,
   };
 }
+
+export const RFID_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+export type RfidHeartbeatHealth = 'healthy' | 'stale' | 'offline' | 'simulated_only';
+
+export function computeDeviceHeartbeatStatus(
+  device: Pick<RfidDevice, 'last_heartbeat_at' | 'connection_status'>,
+  nowMs = Date.now(),
+  isDemoMode = false
+): { health: RfidHeartbeatHealth; ageMinutes: number | null; label: string } {
+  if (isDemoMode) {
+    return {
+      health: 'simulated_only',
+      ageMinutes: null,
+      label: 'Demo Mode (Simulated Reader)',
+    };
+  }
+  if (!device.last_heartbeat_at) {
+    return {
+      health: 'offline',
+      ageMinutes: null,
+      label: 'Awaiting Physical Hardware Heartbeat',
+    };
+  }
+  const ts = Date.parse(device.last_heartbeat_at);
+  if (Number.isNaN(ts)) {
+    return { health: 'offline', ageMinutes: null, label: 'Invalid heartbeat timestamp' };
+  }
+  const ageMinutes = Math.max(0, Math.round((nowMs - ts) / 60_000));
+  if (ageMinutes <= 5) {
+    return { health: 'healthy', ageMinutes, label: `Healthy (${ageMinutes}m ago)` };
+  }
+  if (ageMinutes <= 30) {
+    return { health: 'stale', ageMinutes, label: `Stale (${ageMinutes}m ago)` };
+  }
+  return { health: 'offline', ageMinutes, label: `Offline (${ageMinutes}m ago)` };
+}
+
+export function validateRfidReplayAndTimestamp(
+  envelope: { nonce: string; timestamp: string },
+  seenNonces: Set<string>,
+  nowMs = Date.now()
+): { valid: boolean; reason?: string } {
+  if (!envelope.nonce || envelope.nonce.trim().length < 8) {
+    return { valid: false, reason: 'Nonce missing or too short (minimum 8 characters).' };
+  }
+  if (seenNonces.has(envelope.nonce)) {
+    return { valid: false, reason: 'Duplicate nonce rejected (replay attack protection).' };
+  }
+  const tsMs = Date.parse(envelope.timestamp);
+  if (Number.isNaN(tsMs)) {
+    return { valid: false, reason: 'Invalid ISO-8601 timestamp.' };
+  }
+  if (Math.abs(nowMs - tsMs) > RFID_MAX_CLOCK_SKEW_MS) {
+    return { valid: false, reason: 'Timestamp outside allowed ±5 minute clock skew window.' };
+  }
+  return { valid: true };
+}
+
+export function createDemoSignedEnvelope(deviceId: string, cardUid: string) {
+  const nonce = `demo-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const timestamp = new Date().toISOString();
+  return {
+    action: 'tap' as const,
+    device_id: deviceId,
+    nonce,
+    timestamp,
+    payload: {
+      event_id: `ev-${Date.now()}`,
+      device_id: deviceId,
+      card_uid: cardUid,
+      event_timestamp: timestamp,
+      direction: 'IN' as const,
+      offline_queued: false,
+    },
+    signature: 'SIMULATED_ONLY_REAL_HMAC_COMPUTED_BY_HARDWARE_AND_VERIFIED_IN_EDGE_FUNCTION',
+  };
+}
+

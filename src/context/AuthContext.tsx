@@ -1,5 +1,12 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
+import {
+  isSupabaseConfigured,
+  SENSITIVE_ROLES,
+  SESSION_IDLE_TIMEOUT_SENSITIVE_MS,
+  SESSION_IDLE_TIMEOUT_STANDARD_MS,
+  supabase,
+} from '../lib/supabase';
 import type { UserRole } from '../types/school';
 
 export interface PortalUser {
@@ -8,23 +15,69 @@ export interface PortalUser {
   fullName: string;
   role: UserRole;
   mode: 'supabase' | 'sandbox' | 'session_passphrase';
-  linkedEntityId: string; // e.g. 'tch-1', 'par-1', 'stu-1', or 'admin-1'
+  linkedEntityId: string; // Resolved primary key from teachers/parents/students/employees or profile id
+  linkedRecordVerified: boolean;
+  aal: 'aal1' | 'aal2' | 'demo';
+  sessionStartedAt: string;
+  lastActivityAt: string;
+}
+
+export interface MfaFactorSummary {
+  id: string;
+  friendlyName: string;
+  factorType: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface MfaEnrollmentResult {
+  factorId: string;
+  qrCode: string;
+  secret: string;
+  uri: string;
+}
+
+export interface MfaChallengeState {
+  factorId: string;
+  email: string;
+  role: UserRole;
 }
 
 interface AuthContextValue {
   user: PortalUser | null;
   loading: boolean;
   isSupabaseMode: boolean;
+  sessionExpiredReason: string | null;
+  passwordRecoveryMode: boolean;
+  mfaChallenge: MfaChallengeState | null;
   claimedCredentials: Partial<Record<UserRole, { email: string; digest: string }>>;
-  signInWithSupabase: (email: string, password: string, expectedRole?: UserRole) => Promise<PortalUser>;
+  isSensitiveRole: (role: UserRole) => boolean;
+  clearSessionExpiredReason: () => void;
+  clearPasswordRecoveryMode: () => void;
+  signInWithSupabase: (
+    email: string,
+    password: string,
+    expectedRole?: UserRole
+  ) => Promise<{ user: PortalUser | null; mfaRequired: boolean }>;
+  verifyMfaLogin: (factorId: string, code: string) => Promise<PortalUser>;
+  cancelMfaChallenge: () => Promise<void>;
+  listMfaFactors: () => Promise<MfaFactorSummary[]>;
+  enrollMfa: (friendlyName?: string) => Promise<MfaEnrollmentResult>;
+  verifyMfaEnrollment: (factorId: string, code: string) => Promise<void>;
+  unenrollMfa: (factorId: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
   claimSessionCredentials: (role: UserRole, email: string, passphrase: string) => Promise<PortalUser>;
   signInSessionPassphrase: (role: UserRole, email: string, passphrase: string) => Promise<PortalUser>;
   enterSamplePortal: (role: UserRole) => PortalUser;
   signOut: () => Promise<void>;
+  signOutGlobal: () => Promise<void>;
+  getIdleTimeoutMs: (role: UserRole) => number;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const LAST_ACTIVITY_STORAGE_KEY = 'ris_session_last_activity_v1';
 
 async function digestCredentials(email: string, passphrase: string): Promise<string> {
   const normalized = `${email.trim().toLowerCase()}::${passphrase}`;
@@ -35,7 +88,118 @@ async function digestCredentials(email: string, passphrase: string): Promise<str
     .join('');
 }
 
-export const SAMPLE_PERSONAS: Record<UserRole, Omit<PortalUser, 'mode'>> = {
+export function isSensitiveRole(role: UserRole): boolean {
+  return (SENSITIVE_ROLES as readonly string[]).includes(role);
+}
+
+export function getIdleTimeoutMsForRole(role: UserRole): number {
+  return isSensitiveRole(role)
+    ? SESSION_IDLE_TIMEOUT_SENSITIVE_MS
+    : SESSION_IDLE_TIMEOUT_STANDARD_MS;
+}
+
+/**
+ * Shared authentication & school-record resolver used by BOTH initial session restoration
+ * and interactive sign-in so linkedEntityId is ALWAYS verified against live database records.
+ */
+export async function resolveAuthenticatedPortalUser(
+  client: SupabaseClient,
+  sessionUser: SupabaseUser,
+  expectedRole?: UserRole
+): Promise<PortalUser> {
+  const { data: profile, error: profileError } = await client
+    .from('profiles')
+    .select('full_name, role, is_active')
+    .eq('id', sessionUser.id)
+    .maybeSingle();
+
+  if (profileError) {
+    throw new Error(`Unable to verify user profile: ${profileError.message}`);
+  }
+  if (!profile) {
+    throw new Error('User profile not found in school directory. Contact school administration.');
+  }
+  if (!profile.is_active) {
+    throw new Error('This account has been deactivated by school administration.');
+  }
+
+  const role = profile.role as UserRole;
+  if (expectedRole && role !== expectedRole) {
+    throw new Error(`This account belongs to the ${role} portal, not the ${expectedRole} portal.`);
+  }
+
+  let linkedEntityId = sessionUser.id;
+  let linkedRecordVerified = true;
+
+  const lookupEntity = async (
+    table: 'teachers' | 'parents' | 'students' | 'employees',
+    label: string,
+    checkActive = false
+  ) => {
+    const query = checkActive
+      ? client.from(table).select('id, status').eq('user_id', sessionUser.id).maybeSingle()
+      : client.from(table).select('id').eq('user_id', sessionUser.id).maybeSingle();
+    const { data: entity, error: entityError } = await query;
+    if (entityError) {
+      throw new Error(`Unable to verify ${label} record linkage: ${entityError.message}`);
+    }
+    if (!entity?.id) {
+      linkedRecordVerified = false;
+      throw new Error(
+        `No active ${label} record is linked to this account. Ask administration to link your user ID before signing in.`
+      );
+    }
+    if (
+      checkActive &&
+      'status' in entity &&
+      entity.status &&
+      ['Inactive', 'Left', 'Terminated', 'Withdrawn', 'Alumni', 'Suspended'].includes(
+        String(entity.status)
+      )
+    ) {
+      linkedRecordVerified = false;
+      throw new Error(`Your linked ${label} record is marked ${String(entity.status)}.`);
+    }
+    linkedEntityId = String(entity.id);
+    linkedRecordVerified = true;
+  };
+
+  if (role === 'teacher') {
+    await lookupEntity('teachers', 'teacher', true);
+  } else if (role === 'parent') {
+    await lookupEntity('parents', 'parent', false);
+  } else if (role === 'student') {
+    await lookupEntity('students', 'student', true);
+  } else if (role === 'employee' || role === 'librarian') {
+    await lookupEntity('employees', role === 'librarian' ? 'librarian staff' : 'employee', true);
+  }
+
+  let aal: 'aal1' | 'aal2' = 'aal1';
+  try {
+    const { data: aalData } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalData?.currentLevel === 'aal2') {
+      aal = 'aal2';
+    }
+  } catch {
+    aal = 'aal1';
+  }
+
+  const nowIso = new Date().toISOString();
+  return {
+    id: sessionUser.id,
+    email: sessionUser.email || '',
+    fullName: profile.full_name || 'Portal User',
+    role,
+    mode: 'supabase',
+    linkedEntityId,
+    linkedRecordVerified,
+    aal,
+    sessionStartedAt: nowIso,
+    lastActivityAt: nowIso,
+  };
+}
+
+export const SAMPLE_PERSONAS: Record<UserRole, Omit<PortalUser, 'mode' | 'linkedRecordVerified' | 'aal' | 'sessionStartedAt' | 'lastActivityAt'>> = {
   super_admin: {
     id: 'sample-super-admin-1',
     email: 'superadmin.sample@royalinternationalschooldelhi.in',
@@ -101,6 +265,24 @@ export const SAMPLE_PERSONAS: Record<UserRole, Omit<PortalUser, 'mode'>> = {
   },
 };
 
+function buildDemoPortalUser(
+  role: UserRole,
+  mode: 'sandbox' | 'session_passphrase',
+  overrideEmail?: string
+): PortalUser {
+  const persona = SAMPLE_PERSONAS[role];
+  const nowIso = new Date().toISOString();
+  return {
+    ...persona,
+    email: overrideEmail ?? persona.email,
+    mode,
+    linkedRecordVerified: true,
+    aal: 'demo',
+    sessionStartedAt: nowIso,
+    lastActivityAt: nowIso,
+  };
+}
+
 export function getPortalPathForRole(role: UserRole): string {
   switch (role) {
     case 'super_admin':
@@ -127,9 +309,46 @@ export function getPortalPathForRole(role: UserRole): string {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<PortalUser | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [sessionExpiredReason, setSessionExpiredReason] = useState<string | null>(null);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState<boolean>(false);
+  const [mfaChallenge, setMfaChallenge] = useState<MfaChallengeState | null>(null);
   const [claimedCredentials, setClaimedCredentials] = useState<
     Partial<Record<UserRole, { email: string; digest: string }>>
   >({});
+  const lastActivityRef = useRef<number>(Date.now());
+
+  const recordActivity = useCallback(() => {
+    const now = Date.now();
+    lastActivityRef.current = now;
+    try {
+      sessionStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(now));
+    } catch {
+      // sessionStorage may be blocked in strict private contexts
+    }
+  }, []);
+
+  const signOutInternal = useCallback(
+    async (scope: 'local' | 'global' = 'local', reason?: string) => {
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.auth.signOut({ scope });
+        } catch {
+          // Ensure client state is always cleared even if remote revocation fails offline
+        }
+      }
+      try {
+        sessionStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setMfaChallenge(null);
+      setUser(null);
+      if (reason) {
+        setSessionExpiredReason(reason);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -145,63 +364,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { data } = await client.auth.getSession();
         const sessionUser = data.session?.user;
         if (!sessionUser) {
-          if (mounted) setUser(null);
+          if (mounted) {
+            setUser(null);
+            setMfaChallenge(null);
+          }
           return;
         }
 
-        const { data: profile } = await client
-          .from('profiles')
-          .select('full_name, role, is_active')
-          .eq('id', sessionUser.id)
-          .maybeSingle();
+        const resolved = await resolveAuthenticatedPortalUser(client, sessionUser);
 
-        if (!mounted || !profile || !profile.is_active) {
-          if (mounted) setUser(null);
-          return;
+        // Enforce idle timeout across browser reloads
+        try {
+          const saved = Number(sessionStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
+          const idleMs = getIdleTimeoutMsForRole(resolved.role);
+          if (saved && Date.now() - saved > idleMs) {
+            await signOutInternal(
+              'local',
+              'Your session expired due to inactivity. Please sign in again.'
+            );
+            return;
+          }
+        } catch {
+          // ignore
         }
 
-        const role = profile.role as UserRole;
-        let linkedEntityId = sessionUser.id;
-
-        if (role === 'teacher') {
-          const { data: tch } = await client
-            .from('teachers')
-            .select('id')
-            .eq('user_id', sessionUser.id)
-            .maybeSingle();
-          if (tch?.id) linkedEntityId = tch.id;
-        } else if (role === 'parent') {
-          const { data: par } = await client
-            .from('parents')
-            .select('id')
-            .eq('user_id', sessionUser.id)
-            .maybeSingle();
-          if (par?.id) linkedEntityId = par.id;
-        } else if (role === 'student') {
-          const { data: stu } = await client
-            .from('students')
-            .select('id')
-            .eq('user_id', sessionUser.id)
-            .maybeSingle();
-          if (stu?.id) linkedEntityId = stu.id;
-        } else if (role === 'employee' || role === 'librarian') {
-          const { data: emp } = await client
-            .from('employees')
-            .select('id')
-            .eq('user_id', sessionUser.id)
-            .maybeSingle();
-          if (emp?.id) linkedEntityId = emp.id;
+        // Enforce MFA challenge if user has verified TOTP factor and session is only aal1
+        const { data: aalData } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
+          const { data: factorsData } = await client.auth.mfa.listFactors();
+          const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+          if (verifiedTotp && mounted) {
+            setMfaChallenge({
+              factorId: verifiedTotp.id,
+              email: resolved.email,
+              role: resolved.role,
+            });
+            setUser(null);
+            return;
+          }
         }
 
+        recordActivity();
         if (mounted) {
-          setUser({
-            id: sessionUser.id,
-            email: sessionUser.email || '',
-            fullName: profile.full_name || 'Portal User',
-            role,
-            mode: 'supabase',
-            linkedEntityId,
-          });
+          setMfaChallenge(null);
+          setUser(resolved);
+        }
+      } catch (err) {
+        if (mounted) {
+          setUser(null);
+          setSessionExpiredReason(
+            err instanceof Error ? err.message : 'Unable to restore session. Please sign in again.'
+          );
         }
       } finally {
         if (mounted) setLoading(false);
@@ -209,7 +422,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     void loadSession();
-    const { data: subscription } = client.auth.onAuthStateChange(() => {
+    const { data: subscription } = client.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+        return;
+      }
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setMfaChallenge(null);
+        return;
+      }
       void loadSession();
     });
 
@@ -217,14 +439,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       mounted = false;
       subscription.subscription.unsubscribe();
     };
-  }, []);
+  }, [recordActivity, signOutInternal]);
+
+  // Idle session monitoring & auto-revocation for Supabase sessions
+  useEffect(() => {
+    if (!user || user.mode !== 'supabase') return;
+
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'] as const;
+    const handleActivity = () => recordActivity();
+    events.forEach((ev) => window.addEventListener(ev, handleActivity, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      const idleMs = getIdleTimeoutMsForRole(user.role);
+      if (Date.now() - lastActivityRef.current > idleMs) {
+        const mins = Math.round(idleMs / 60000);
+        void signOutInternal(
+          'local',
+          `Signed out automatically after ${mins} minutes of inactivity for account security.`
+        );
+      }
+    }, 30_000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, handleActivity));
+      window.clearInterval(timer);
+    };
+  }, [user, recordActivity, signOutInternal]);
 
   const signInWithSupabase = async (
     email: string,
     password: string,
     expectedRole?: UserRole
-  ): Promise<PortalUser> => {
+  ): Promise<{ user: PortalUser | null; mfaRequired: boolean }> => {
     if (!supabase) throw new Error('Supabase client is not configured.');
+    setSessionExpiredReason(null);
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -233,37 +482,122 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error(error?.message || 'Invalid email or password.');
     }
 
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('full_name, role, is_active')
-      .eq('id', data.user.id)
-      .maybeSingle();
-
-    if (profileError || !profile) {
-      await supabase.auth.signOut();
-      throw new Error('User profile not found. Contact school administration.');
-    }
-    if (!profile.is_active) {
-      await supabase.auth.signOut();
-      throw new Error('This account has been deactivated by school administration.');
+    let portalUser: PortalUser;
+    try {
+      portalUser = await resolveAuthenticatedPortalUser(supabase, data.user, expectedRole);
+    } catch (err) {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw err;
     }
 
-    const role = profile.role as UserRole;
-    if (expectedRole && role !== expectedRole) {
-      await supabase.auth.signOut();
-      throw new Error(`This account belongs to the ${role} portal, not the ${expectedRole} portal.`);
+    // Check whether MFA challenge is required for this account
+    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
+      const { data: factorsData } = await supabase.auth.mfa.listFactors();
+      const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+      if (verifiedTotp) {
+        setMfaChallenge({
+          factorId: verifiedTotp.id,
+          email: portalUser.email,
+          role: portalUser.role,
+        });
+        setUser(null);
+        return { user: null, mfaRequired: true };
+      }
     }
 
-    const portalUser: PortalUser = {
-      id: data.user.id,
-      email: data.user.email || email,
-      fullName: profile.full_name || 'Portal User',
-      role,
-      mode: 'supabase',
-      linkedEntityId: data.user.id,
-    };
+    recordActivity();
+    setMfaChallenge(null);
     setUser(portalUser);
-    return portalUser;
+    return { user: portalUser, mfaRequired: false };
+  };
+
+  const verifyMfaLogin = async (factorId: string, code: string): Promise<PortalUser> => {
+    if (!supabase) throw new Error('Supabase client is not configured.');
+    const sanitized = code.replace(/\D/g, '');
+    if (sanitized.length !== 6) {
+      throw new Error('Enter the 6-digit verification code from your authenticator app.');
+    }
+
+    const { error } = await supabase.auth.mfa.challengeAndVerify({
+      factorId,
+      code: sanitized,
+    });
+    if (error) {
+      throw new Error(error.message || 'Invalid authenticator code. Please try again.');
+    }
+
+    const { data: sessionData } = await supabase.auth.getUser();
+    if (!sessionData.user) {
+      throw new Error('Session lost during MFA verification. Please sign in again.');
+    }
+
+    const resolved = await resolveAuthenticatedPortalUser(supabase, sessionData.user);
+    recordActivity();
+    setMfaChallenge(null);
+    setUser(resolved);
+    return resolved;
+  };
+
+  const cancelMfaChallenge = async () => {
+    await signOutInternal('local');
+  };
+
+  const listMfaFactors = async (): Promise<MfaFactorSummary[]> => {
+    if (!isSupabaseConfigured || !supabase) return [];
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    if (error) throw new Error(error.message);
+    return (data?.totp ?? []).map((f) => ({
+      id: f.id,
+      friendlyName: f.friendly_name || 'Authenticator App',
+      factorType: f.factor_type,
+      status: f.status,
+      createdAt: f.created_at,
+    }));
+  };
+
+  const enrollMfa = async (friendlyName = 'RIS Portal Authenticator'): Promise<MfaEnrollmentResult> => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('MFA enrollment requires Production Mode (Supabase Auth).');
+    }
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName,
+    });
+    if (error || !data) {
+      throw new Error(error?.message || 'Unable to enroll authenticator factor.');
+    }
+    return {
+      factorId: data.id,
+      qrCode: data.totp.qr_code,
+      secret: data.totp.secret,
+      uri: data.totp.uri,
+    };
+  };
+
+  const verifyMfaEnrollment = async (factorId: string, code: string): Promise<void> => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('MFA verification requires Production Mode (Supabase Auth).');
+    }
+    const sanitized = code.replace(/\D/g, '');
+    if (sanitized.length !== 6) {
+      throw new Error('Enter the 6-digit code shown in your authenticator app.');
+    }
+    const { error } = await supabase.auth.mfa.challengeAndVerify({
+      factorId,
+      code: sanitized,
+    });
+    if (error) throw new Error(error.message);
+    setUser((prev) => (prev ? { ...prev, aal: 'aal2' } : prev));
+  };
+
+  const unenrollMfa = async (factorId: string): Promise<void> => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('MFA management requires Production Mode (Supabase Auth).');
+    }
+    const { error } = await supabase.auth.mfa.unenroll({ factorId });
+    if (error) throw new Error(error.message);
+    setUser((prev) => (prev ? { ...prev, aal: 'aal1' } : prev));
   };
 
   const requestPasswordReset = async (email: string) => {
@@ -276,6 +610,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       redirectTo: `${window.location.origin}/login`,
     });
     if (error) throw new Error(error.message);
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    if (newPassword.length < 10) {
+      throw new Error('New password must be at least 10 characters long.');
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Password updates require Production Mode (Supabase Auth).');
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+    setPasswordRecoveryMode(false);
   };
 
   const claimSessionCredentials = async (
@@ -300,12 +646,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...prev,
       [role]: { email: email.trim().toLowerCase(), digest },
     }));
-    const persona = SAMPLE_PERSONAS[role];
-    const loggedIn: PortalUser = {
-      ...persona,
-      email: email.trim().toLowerCase(),
-      mode: 'session_passphrase',
-    };
+    const loggedIn = buildDemoPortalUser(role, 'session_passphrase', email.trim().toLowerCase());
     setUser(loggedIn);
     return loggedIn;
   };
@@ -326,12 +667,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (attempt !== claimed.digest) {
       throw new Error('Incorrect email or passphrase.');
     }
-    const persona = SAMPLE_PERSONAS[role];
-    const loggedIn: PortalUser = {
-      ...persona,
-      email: claimed.email,
-      mode: 'session_passphrase',
-    };
+    const loggedIn = buildDemoPortalUser(role, 'session_passphrase', claimed.email);
     setUser(loggedIn);
     return loggedIn;
   };
@@ -340,20 +676,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isSupabaseConfigured) {
       throw new Error('Demo accounts cannot be used when Production Mode (Supabase) is active.');
     }
-    const persona = SAMPLE_PERSONAS[role];
-    const sampleUser: PortalUser = {
-      ...persona,
-      mode: 'sandbox',
-    };
+    const sampleUser = buildDemoPortalUser(role, 'sandbox');
     setUser(sampleUser);
     return sampleUser;
   };
 
   const signOut = async () => {
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
-    }
-    setUser(null);
+    await signOutInternal('local');
+  };
+
+  const signOutGlobal = async () => {
+    await signOutInternal(
+      'global',
+      'All active sessions across devices have been revoked. Please sign in again.'
+    );
   };
 
   return (
@@ -362,13 +698,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         isSupabaseMode: isSupabaseConfigured,
+        sessionExpiredReason,
+        passwordRecoveryMode,
+        mfaChallenge,
         claimedCredentials,
+        isSensitiveRole,
+        clearSessionExpiredReason: () => setSessionExpiredReason(null),
+        clearPasswordRecoveryMode: () => setPasswordRecoveryMode(false),
         signInWithSupabase,
+        verifyMfaLogin,
+        cancelMfaChallenge,
+        listMfaFactors,
+        enrollMfa,
+        verifyMfaEnrollment,
+        unenrollMfa,
         requestPasswordReset,
+        updatePassword,
         claimSessionCredentials,
         signInSessionPassphrase,
         enterSamplePortal,
         signOut,
+        signOutGlobal,
+        getIdleTimeoutMs: getIdleTimeoutMsForRole,
       }}
     >
       {children}

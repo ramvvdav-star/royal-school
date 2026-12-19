@@ -155,6 +155,8 @@ interface SchoolDataContextValue {
   data: SchoolDatabaseSnapshot;
   loading: boolean;
   error: string | null;
+  erpLoadErrors: Array<{ module: string; table: string; message: string }>;
+  dismissErpLoadErrors: () => void;
   refresh: () => Promise<void>;
   syncErpForRole: (role: UserRole, teacherCanAccessFinance?: boolean) => Promise<void>;
   // Website CMS actions
@@ -610,6 +612,9 @@ export const SchoolDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [data, setData] = useState<SchoolDatabaseSnapshot>(INITIAL_SCHOOL_DATA);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [erpLoadErrors, setErpLoadErrors] = useState<
+    Array<{ module: string; table: string; message: string }>
+  >([]);
   const hasHydratedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -637,20 +642,35 @@ export const SchoolDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const syncErpForRole = useCallback(
     async (role: UserRole, teacherCanAccessFinance = false) => {
+      if (!isSupabaseConfigured) {
+        setErpLoadErrors([]);
+        return;
+      }
       try {
-        const partial = await schoolRepository.fetchAuthenticatedErpSnapshot(
-          role,
-          data,
-          teacherCanAccessFinance
-        );
-        if (Object.keys(partial).length > 0) {
-          setData((prev) => ({ ...prev, ...partial }));
+        const { patch, errors } =
+          await schoolRepository.fetchAuthenticatedErpSnapshotWithDiagnostics(
+            role,
+            teacherCanAccessFinance
+          );
+        if (Object.keys(patch).length > 0) {
+          setData((prev) => ({ ...prev, ...patch }));
         }
-      } catch {
-        // Fall back gracefully
+        setErpLoadErrors(errors);
+        if (errors.length > 0) {
+          setError(
+            `Unable to load ${errors.length} database table(s). Most recent: ${errors[0].table} (${errors[0].message})`
+          );
+        } else {
+          setError(null);
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Production database synchronization failed.';
+        setErpLoadErrors([{ module: 'erp', table: 'sync', message }]);
+        setError(message);
       }
     },
-    [data]
+    []
   );
 
   const updateAndPersistPublic = (
@@ -4340,6 +4360,11 @@ export const SchoolDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         data,
         loading,
         error,
+        erpLoadErrors,
+        dismissErpLoadErrors: () => {
+          setErpLoadErrors([]);
+          setError(null);
+        },
         refresh,
         syncErpForRole,
         saveSettings,

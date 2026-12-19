@@ -27,6 +27,7 @@ import { AdmissionManagementModule } from '../../components/erp/AdmissionManagem
 import { AnalyticsDashboardModule } from '../../components/erp/AnalyticsDashboardModule';
 import { CertificateDocumentModule } from '../../components/erp/CertificateDocumentModule';
 import { DocumentManagementModule } from '../../components/erp/DocumentManagementModule';
+import { ErpHardeningPanel } from '../../components/erp/ErpHardeningPanel';
 import { ExaminationManagementModule } from '../../components/erp/ExaminationManagementModule';
 import { ExpenseManagementModule } from '../../components/erp/ExpenseManagementModule';
 import { HrManagementModule } from '../../components/erp/HrManagementModule';
@@ -36,6 +37,7 @@ import { NotificationManagerModule } from '../../components/erp/NotificationMana
 import { PayrollManagementModule } from '../../components/erp/PayrollManagementModule';
 import { RfidManagementModule } from '../../components/erp/RfidManagementModule';
 import { SchoolCalendarModule } from '../../components/erp/SchoolCalendarModule';
+import { SystemOperationsMonitor } from '../../components/erp/SystemOperationsMonitor';
 import { TimetableGeneratorModule } from '../../components/erp/TimetableGeneratorModule';
 import { TransportManagementModule } from '../../components/erp/TransportManagementModule';
 import { ConfirmModal } from '../../components/MotionPrimitives';
@@ -65,6 +67,8 @@ type SuperAdminTab =
   | 'rfid'
   | 'transport'
   | 'certificates'
+  | 'erp_workflows'
+  | 'ops_health'
   | 'security';
 
 export const SuperAdminPortalPage: React.FC = () => {
@@ -184,6 +188,8 @@ export const SuperAdminPortalPage: React.FC = () => {
     { id: 'rfid', label: 'RFID Gates & Devices', icon: Radio },
     { id: 'transport', label: 'Transport & Fleet', icon: Bus },
     { id: 'certificates', label: 'Certificates & TC', icon: FileBadge2 },
+    { id: 'erp_workflows', label: 'Hardened ERP Workflows', icon: Activity },
+    { id: 'ops_health', label: 'System Health & Ops', icon: RotateCcw },
     {
       id: 'security',
       label: 'Security & RBAC Matrix',
@@ -406,6 +412,8 @@ export const SuperAdminPortalPage: React.FC = () => {
       {activeTab === 'rfid' && <RfidManagementModule />}
       {activeTab === 'transport' && <TransportManagementModule />}
       {activeTab === 'certificates' && <CertificateDocumentModule canApprove />}
+      {activeTab === 'erp_workflows' && <ErpHardeningPanel />}
+      {activeTab === 'ops_health' && <SystemOperationsMonitor />}
 
       {activeTab === 'security' && (
         <div className="space-y-6">

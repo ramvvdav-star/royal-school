@@ -91,8 +91,44 @@
       <div class="note">
         <strong>Security Boundary:</strong> Financial ledgers, student records, and authentication tokens are never stored in offline service-worker caches.
       </div>
-      <button type="button" onclick="window.location.reload()">Reconnect &amp; Retry</button>
+      <button type="button" id="retry-btn">Reconnect &amp; Retry</button>
       <a href="/">Go Home</a>
     </main>
+    <script>
+      (function () {
+        function clearSwAndReload() {
+          var tasks = [];
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+            tasks.push(
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              })
+            );
+          }
+          if ('caches' in window && caches.keys) {
+            tasks.push(
+              caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              })
+            );
+          }
+          Promise.all(tasks).finally(function () {
+            window.location.replace('/');
+          });
+        }
+        var btn = document.getElementById('retry-btn');
+        if (btn) btn.addEventListener('click', clearSwAndReload);
+        // Auto-recover if the browser is actually online and stuck on a stale dev SW fallback
+        var host = window.location.hostname || '';
+        var isPreviewHost =
+          host.indexOf('localhost') !== -1 ||
+          host.indexOf('127.0.0.1') !== -1 ||
+          host.indexOf('ais-dev-') !== -1 ||
+          host.indexOf('ais-pre-') !== -1;
+        if (navigator.onLine && isPreviewHost) {
+          clearSwAndReload();
+        }
+      })();
+    </script>
   </body>
 </html>

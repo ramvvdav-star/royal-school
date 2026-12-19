@@ -97,9 +97,16 @@ export const PortalLoginPage: React.FC = () => {
   const {
     user,
     isSupabaseMode,
+    sessionExpiredReason,
+    passwordRecoveryMode,
+    mfaChallenge,
     claimedCredentials,
+    clearSessionExpiredReason,
     signInWithSupabase,
+    verifyMfaLogin,
+    cancelMfaChallenge,
     requestPasswordReset,
+    updatePassword,
     claimSessionCredentials,
     signInSessionPassphrase,
     enterSamplePortal,
@@ -126,6 +133,9 @@ export const PortalLoginPage: React.FC = () => {
   );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [resetMode, setResetMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -157,18 +167,24 @@ export const PortalLoginPage: React.FC = () => {
       }
 
       if (isSupabaseMode) {
-        const loggedIn = await signInWithSupabase(email, password, selectedRole);
-        await logSecurityLoginAttempt({
-          id: `sec-${Date.now()}`,
-          email,
-          attempted_role: selectedRole,
-          status: 'Success',
-          ip_hint: 'browser-client',
-          user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
-          reason: 'Authenticated via Supabase session',
-          created_at: new Date().toISOString(),
-        });
-        navigate(getPortalPathForRole(loggedIn.role), { replace: true });
+        const result = await signInWithSupabase(email, password, selectedRole);
+        if (result.mfaRequired) {
+          setStatusMsg('Enter the 6-digit code from your authenticator app to complete sign-in.');
+          return;
+        }
+        if (result.user) {
+          await logSecurityLoginAttempt({
+            id: `sec-${Date.now()}`,
+            email,
+            attempted_role: selectedRole,
+            status: 'Success',
+            ip_hint: 'browser-client',
+            user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+            reason: 'Authenticated via Supabase session (linkedEntityId verified)',
+            created_at: new Date().toISOString(),
+          });
+          navigate(getPortalPathForRole(result.user.role), { replace: true });
+        }
       } else if (hasClaimed) {
         const loggedIn = await signInSessionPassphrase(selectedRole, email, password);
         await logSecurityLoginAttempt({
@@ -214,7 +230,54 @@ export const PortalLoginPage: React.FC = () => {
     }
   };
 
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaChallenge) return;
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      const verified = await verifyMfaLogin(mfaChallenge.factorId, totpCode);
+      setTotpCode('');
+      await logSecurityLoginAttempt({
+        id: `sec-${Date.now()}`,
+        email: verified.email,
+        attempted_role: verified.role,
+        status: 'Success',
+        ip_hint: 'browser-client',
+        user_agent_hint: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 60) : 'web',
+        reason: 'Authenticated via Supabase session + TOTP MFA (aal2)',
+        created_at: new Date().toISOString(),
+      });
+      navigate(getPortalPathForRole(verified.role), { replace: true });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'MFA verification failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRecoveryPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (newPassword !== confirmPassword) {
+      setErrorMsg('New passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await updatePassword(newPassword);
+      setNewPassword('');
+      setConfirmPassword('');
+      setStatusMsg('Password updated successfully. You may now continue signing in.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to update password.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleEnterSampleWorkspace = () => {
+    clearSessionExpiredReason();
     const loggedIn = enterSamplePortal(selectedRole);
     void logSecurityLoginAttempt({
       id: `sec-${Date.now()}`,
@@ -377,6 +440,22 @@ export const PortalLoginPage: React.FC = () => {
                 </div>
               )}
 
+              {sessionExpiredReason && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-start justify-between gap-3"
+                >
+                  <span>{sessionExpiredReason}</span>
+                  <button
+                    type="button"
+                    onClick={clearSessionExpiredReason}
+                    className="font-semibold underline shrink-0 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               {errorMsg && (
                 <div
                   role="alert"
@@ -395,6 +474,74 @@ export const PortalLoginPage: React.FC = () => {
                 </div>
               )}
 
+              {passwordRecoveryMode ? (
+                <form onSubmit={handleRecoveryPasswordSubmit} className="space-y-4">
+                  <p className="text-xs text-[#525B66]">
+                    Set a strong new password (at least 10 characters) to complete account recovery.
+                  </p>
+                  <input
+                    type="password"
+                    required
+                    minLength={10}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password"
+                    className="w-full px-4 py-2.5 rounded-xl text-sm border border-[#0F294A]/20 bg-white focus:border-[#0F294A] focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={10}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="w-full px-4 py-2.5 rounded-xl text-sm border border-[#0F294A]/20 bg-white focus:border-[#0F294A] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3.5 px-6 rounded-xl text-xs font-semibold uppercase tracking-wider bg-[#0F294A] text-white hover:bg-[#1B4170] disabled:opacity-60 cursor-pointer"
+                  >
+                    {submitting ? 'Updating...' : 'Save New Password'}
+                  </button>
+                </form>
+              ) : mfaChallenge ? (
+                <form onSubmit={handleMfaSubmit} className="space-y-4">
+                  <div className="p-4 rounded-xl bg-[#F7F6F1] border border-[#0F294A]/15 text-xs space-y-1">
+                    <p className="font-semibold text-[#0F294A]">Two-Factor Verification Required</p>
+                    <p className="text-[#525B66]">
+                      Account <span className="font-mono">{mfaChallenge.email}</span> ({mfaChallenge.role}) requires a 6-digit TOTP code.
+                    </p>
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    required
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="000000"
+                    className="w-full px-4 py-3 rounded-xl text-center text-xl font-mono tracking-[0.4em] border border-[#0F294A]/20 bg-white focus:border-[#0F294A] focus:outline-none"
+                  />
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void cancelMfaChallenge()}
+                      className="px-4 py-3 rounded-xl text-xs font-semibold border border-[#0F294A]/20 text-[#0F294A] hover:bg-[#F7F6F1] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting || totpCode.length !== 6}
+                      className="flex-1 py-3 px-6 rounded-xl text-xs font-semibold uppercase tracking-wider bg-[#0F294A] text-white hover:bg-[#1B4170] disabled:opacity-60 cursor-pointer"
+                    >
+                      {submitting ? 'Verifying...' : 'Verify & Enter Portal'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label
@@ -473,6 +620,7 @@ export const PortalLoginPage: React.FC = () => {
                   </span>
                 </button>
               </form>
+              )}
             </div>
 
             <p className="text-[11px] text-[#525B66] pt-4 border-t border-[#0F294A]/10">

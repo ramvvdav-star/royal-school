@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ExternalLink, LogOut, Menu, X } from 'lucide-react';
+import { ExternalLink, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSchoolData } from '../context/SchoolDataContext';
 import { NotificationCentre } from '../components/NotificationCentre';
 import { ConnectionBadge, OfflineStatusBanner, PWAInstallButton } from '../components/PwaControls';
 import { SchoolCrest } from '../components/SchoolCrest';
+import { AccountSecurityPanel } from '../components/auth/AccountSecurityPanel';
 
 export interface PortalNavItem {
   id: string;
@@ -34,9 +35,10 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
   headerRightExtra,
   children,
 }) => {
-  const { user, signOut } = useAuth();
-  const { data, syncErpForRole } = useSchoolData();
+  const { user, signOut, isSupabaseMode, isSensitiveRole } = useAuth();
+  const { data, syncErpForRole, erpLoadErrors, dismissErpLoadErrors } = useSchoolData();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
   const syncedRoleRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -174,6 +176,21 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
                 }}
               />
             )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => setSecurityOpen(true)}
+                title="Account Security & MFA"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                  isSupabaseMode && isSensitiveRole(user.role) && user.aal !== 'aal2'
+                    ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    : 'border-[#0F294A]/15 text-[#0F294A] hover:bg-[#F7F6F1]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Security</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void signOut()}
@@ -211,6 +228,28 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
                 Production Setup
               </Link>
             </div>
+          </div>
+        )}
+
+        {user && user.mode === 'supabase' && erpLoadErrors.length > 0 && (
+          <div
+            role="alert"
+            className="bg-red-50 border-b border-red-200 px-4 sm:px-6 lg:px-8 py-2.5 text-xs text-red-900 flex flex-wrap items-center justify-between gap-2 no-print"
+          >
+            <p>
+              <strong>Database Sync Error ({erpLoadErrors.length}):</strong>{' '}
+              {erpLoadErrors
+                .slice(0, 3)
+                .map((e) => `${e.module}.${e.table}: ${e.message}`)
+                .join(' · ')}
+            </p>
+            <button
+              type="button"
+              onClick={dismissErpLoadErrors}
+              className="font-semibold underline underline-offset-4 cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
@@ -298,6 +337,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+      <AccountSecurityPanel open={securityOpen} onClose={() => setSecurityOpen(false)} />
     </div>
   );
 };
