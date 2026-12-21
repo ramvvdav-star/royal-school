@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSchoolData } from '../context/SchoolDataContext';
 import { SchoolCrest } from './SchoolCrest';
-import { sanitizeUrl } from '../services/repository';
+import { buildWhatsAppUrl, sanitizeUrl } from '../services/repository';
 
 export const Footer: React.FC = () => {
   const { data } = useSchoolData();
@@ -187,6 +187,19 @@ export const Footer: React.FC = () => {
               <li>
                 <a href={`mailto:${settings.email}`} className="hover:text-white transition-colors">
                   {settings.email}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={buildWhatsAppUrl(
+                    settings.whatsapp_number || settings.phone,
+                    `Hello ${settings.school_name}, I have a school enquiry.`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#D4AD60] hover:text-white transition-colors"
+                >
+                  WhatsApp Enquiry
                 </a>
               </li>
             </ul>

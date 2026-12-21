@@ -929,6 +929,37 @@ export const RfidManagementModule: React.FC<{ readOnly?: boolean }> = ({ readOnl
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border border-[#0F294A]/15 bg-[#FBF9F4] p-4 text-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="font-serif text-sm font-bold text-[#0F294A]">
+              ESP32 + PN532 Hardware Flow &amp; Google Sheets Sync
+            </p>
+            <p className="text-slate-700">
+              Verified pipeline:{' '}
+              <span className="font-mono font-semibold text-[#0F294A]">
+                Card Tap → ESP32 + PN532 → Signed rfid-gateway Edge Function → Attendance DB → Live Dashboards
+              </span>
+              . Duplicate taps within 3 minutes are blocked automatically, and offline queued scans
+              sync in batches without creating duplicate entries.
+            </p>
+            <p className="text-[11px] text-slate-600">
+              Security rule: Reader HMAC secrets and Google Sheets service-account tokens live
+              exclusively in Supabase Edge Function environment secrets — never in browser code or
+              shared firmware repositories.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1 text-[11px] font-mono text-slate-700">
+            <span className="rounded border border-slate-300 bg-white px-2.5 py-1">
+              Gateway: {isSupabaseConfigured ? 'Edge Function Connected' : 'Demo Simulator Active'}
+            </span>
+            <span className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-amber-900">
+              Sheets Sync: Awaiting Server Credentials
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

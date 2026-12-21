@@ -17,6 +17,7 @@ import { DocumentManagementModule } from '../../components/erp/DocumentManagemen
 import { ExaminationManagementModule } from '../../components/erp/ExaminationManagementModule';
 import { LibraryManagementModule } from '../../components/erp/LibraryManagementModule';
 import { SchoolCalendarModule } from '../../components/erp/SchoolCalendarModule';
+import { StudentProfileModal } from '../../components/erp/StudentProfileModal';
 import { SeoHead } from '../../components/SeoHead';
 import { useAuth } from '../../context/AuthContext';
 import { useSchoolData } from '../../context/SchoolDataContext';
@@ -57,6 +58,7 @@ export const TeacherPortalPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<TeacherTab>('overview');
   const [toast, setToast] = useState<string | null>(null);
+  const [profileStudentId, setProfileStudentId] = useState<string | null>(null);
 
   const teacher =
     data.teachers.find((t) => t.id === user?.linkedEntityId || t.user_id === user?.id) ||
@@ -337,7 +339,15 @@ export const TeacherPortalPage: React.FC = () => {
                   return (
                     <tr key={stu.id}>
                       <td className="py-3 px-4 font-mono">{stu.roll_number}</td>
-                      <td className="py-3 px-4 font-semibold text-[#0F294A]">{stu.full_name}</td>
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() => setProfileStudentId(stu.id)}
+                          className="font-semibold text-[#0F294A] hover:text-[#B68F43] hover:underline text-left cursor-pointer"
+                        >
+                          {stu.full_name}
+                        </button>
+                      </td>
                       <td className="py-3 px-4">
                         <div className="inline-flex gap-1.5">
                           {(['Present', 'Absent', 'Late'] as AttendanceStatus[]).map((st) => (
@@ -995,6 +1005,10 @@ export const TeacherPortalPage: React.FC = () => {
           </div>
         </div>
       )}
+      <StudentProfileModal
+        studentId={profileStudentId}
+        onClose={() => setProfileStudentId(null)}
+      />
     </PortalLayout>
   );
 };

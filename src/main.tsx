@@ -3,11 +3,22 @@ import App from './App.tsx';
 import './index.css';
 
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((registrations) => {
-    for (const registration of registrations) {
-      void registration.unregister();
-    }
-  });
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker
+    .getRegistrations()
+    .then(async (registrations) => {
+      const unregistered = await Promise.all(registrations.map((r) => r.unregister()));
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (hadController && unregistered.some(Boolean)) {
+        window.location.reload();
+      }
+    })
+    .catch(() => {
+      // Ignore cleanup errors in restricted iframe contexts
+    });
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

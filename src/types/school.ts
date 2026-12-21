@@ -101,6 +101,7 @@ export interface SchoolSettings {
   state: string;
   postal_code: string;
   phone: string;
+  whatsapp_number?: string;
   email: string;
   official_website: string;
   office_hours: string;

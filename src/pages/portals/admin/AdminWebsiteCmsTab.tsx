@@ -434,6 +434,20 @@ export const AdminWebsiteCmsTab: React.FC<{
               />
             </div>
             <div>
+              <label className="block font-semibold text-[#525B66] mb-1">
+                WhatsApp Enquiry Number (with country code)
+              </label>
+              <input
+                type="text"
+                value={settingsDraft.whatsapp_number || ''}
+                onChange={(e) =>
+                  setSettingsDraft({ ...settingsDraft, whatsapp_number: e.target.value })
+                }
+                placeholder="e.g. 919899108506"
+                className="w-full px-3 py-2 rounded-lg border border-[#0F294A]/20 font-mono"
+              />
+            </div>
+            <div>
               <label className="block font-semibold text-[#525B66] mb-1">Official Email</label>
               <input
                 type="email"
@@ -515,8 +529,11 @@ export const AdminWebsiteCmsTab: React.FC<{
                   {settingsDraft.home_content.heroHeading}
                 </h4>
                 <p className="text-slate-600 mt-1">
-                  Phone: <span className="font-mono">{settingsDraft.phone}</span> • Email:{' '}
-                  <span className="font-mono">{settingsDraft.email}</span>
+                  Phone: <span className="font-mono">{settingsDraft.phone}</span> • WhatsApp:{' '}
+                  <span className="font-mono">
+                    {settingsDraft.whatsapp_number || settingsDraft.phone}
+                  </span>{' '}
+                  • Email: <span className="font-mono">{settingsDraft.email}</span>
                 </p>
               </div>
               <div className="border-t border-slate-200 pt-3">

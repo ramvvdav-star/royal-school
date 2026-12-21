@@ -13,6 +13,7 @@ import {
   Calendar,
   CalendarClock,
   CreditCard,
+  Database,
   FileBadge2,
   FolderLock,
   LayoutDashboard,
@@ -25,6 +26,7 @@ import {
 import { AccountingWorkspace } from '../../components/accounting/AccountingWorkspace';
 import { AdmissionManagementModule } from '../../components/erp/AdmissionManagementModule';
 import { AnalyticsDashboardModule } from '../../components/erp/AnalyticsDashboardModule';
+import { BackupRestoreCleanupModule } from '../../components/erp/BackupRestoreCleanupModule';
 import { CertificateDocumentModule } from '../../components/erp/CertificateDocumentModule';
 import { DocumentManagementModule } from '../../components/erp/DocumentManagementModule';
 import { ErpHardeningPanel } from '../../components/erp/ErpHardeningPanel';
@@ -69,6 +71,7 @@ type SuperAdminTab =
   | 'certificates'
   | 'erp_workflows'
   | 'ops_health'
+  | 'backup_storage'
   | 'security';
 
 export const SuperAdminPortalPage: React.FC = () => {
@@ -190,6 +193,7 @@ export const SuperAdminPortalPage: React.FC = () => {
     { id: 'certificates', label: 'Certificates & TC', icon: FileBadge2 },
     { id: 'erp_workflows', label: 'Hardened ERP Workflows', icon: Activity },
     { id: 'ops_health', label: 'System Health & Ops', icon: RotateCcw },
+    { id: 'backup_storage', label: 'Backup, Restore & Storage', icon: Database },
     {
       id: 'security',
       label: 'Security & RBAC Matrix',
@@ -414,6 +418,7 @@ export const SuperAdminPortalPage: React.FC = () => {
       {activeTab === 'certificates' && <CertificateDocumentModule canApprove />}
       {activeTab === 'erp_workflows' && <ErpHardeningPanel />}
       {activeTab === 'ops_health' && <SystemOperationsMonitor />}
+      {activeTab === 'backup_storage' && <BackupRestoreCleanupModule />}
 
       {activeTab === 'security' && (
         <div className="space-y-6">

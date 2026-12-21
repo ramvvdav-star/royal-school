@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Link2, Plus, Search, Trash2, UserPlus } from 'lucide-react';
 import { PaginationBar } from '../../../components/erp/PaginationBar';
+import { StudentProfileModal } from '../../../components/erp/StudentProfileModal';
 import { ConfirmModal } from '../../../components/MotionPrimitives';
 import { useAuth } from '../../../context/AuthContext';
 import { useSchoolData } from '../../../context/SchoolDataContext';
@@ -413,7 +414,13 @@ export const AdminAcademicPeopleTab: React.FC<{
                 <tr key={stu.id} className="hover:bg-[#F7F6F1]/50">
                   <td className="py-3 px-4 font-mono text-[#0F294A]">{stu.admission_number}</td>
                   <td className="py-3 px-4">
-                    <p className="font-semibold text-[#0F294A]">{stu.full_name}</p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudentId(stu.id)}
+                      className="font-semibold text-[#0F294A] hover:text-[#B68F43] hover:underline text-left cursor-pointer"
+                    >
+                      {stu.full_name}
+                    </button>
                     <p className="text-[11px] text-[#525B66]">
                       Roll #{stu.roll_number} · {stu.is_sample ? 'Demo Record' : 'School Record'}
                       {activeRfidByStudent.get(stu.id)
@@ -474,6 +481,11 @@ export const AdminAcademicPeopleTab: React.FC<{
             label="students"
           />
         </div>
+
+        <StudentProfileModal
+          studentId={selectedStudentId}
+          onClose={() => setSelectedStudentId(null)}
+        />
 
         {selectedStudent && (
           <div className="bg-white border border-[#D4AD60] rounded-2xl p-5 space-y-4">

@@ -30,6 +30,7 @@ export const INITIAL_SCHOOL_DATA: SchoolDatabaseSnapshot = {
     state: 'Delhi',
     postal_code: '110043',
     phone: '9899108506',
+    whatsapp_number: '919899108506',
     email: 'rylintlschool@gmail.com',
     official_website: 'royalinternationalschooldelhi.in',
     office_hours: 'To be confirmed by school administration',

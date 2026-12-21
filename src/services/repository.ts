@@ -171,6 +171,74 @@ export function exportCsvReport(
   URL.revokeObjectURL(url);
 }
 
+function escapeHtmlCell(val: string | number): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function buildExcelHtmlDocument(
+  title: string,
+  headers: string[],
+  rows: Array<Array<string | number>>
+): string {
+  const safeTitle = escapeHtmlCell(title);
+  const thead = `<tr>${headers
+    .map(
+      (h) =>
+        `<th style="background:#0F294A;color:#FFFFFF;font-weight:bold;padding:8px 10px;border:1px solid #cbd5e1;text-align:left;">${escapeHtmlCell(h)}</th>`
+    )
+    .join('')}</tr>`;
+  const tbody = rows
+    .map(
+      (row, rIdx) =>
+        `<tr style="background:${rIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'};">${row
+          .map(
+            (cell) =>
+              `<td style="padding:6px 10px;border:1px solid #e2e8f0;font-family:Calibri,Arial,sans-serif;font-size:11pt;">${escapeHtmlCell(cell)}</td>`
+          )
+          .join('')}</tr>`
+    )
+    .join('');
+
+  return `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8" /><title>${safeTitle}</title></head><body><h2 style="font-family:Georgia,serif;color:#0F294A;">${safeTitle}</h2><table style="border-collapse:collapse;width:100%;"><thead>${thead}</thead><tbody>${tbody}</tbody></table></body></html>`;
+}
+
+export function exportExcelHtmlReport(
+  filename: string,
+  title: string,
+  headers: string[],
+  rows: Array<Array<string | number>>
+): void {
+  const html = buildExcelHtmlDocument(title, headers, rows);
+  const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename.endsWith('.xls') ? filename : `${filename}.xls`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function normalizeWhatsAppDigits(rawNumber: string): string {
+  const digits = String(rawNumber || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+export function buildWhatsAppUrl(rawNumber: string | undefined, message?: string): string {
+  const normalized = normalizeWhatsAppDigits(rawNumber || '');
+  const base = normalized ? `https://wa.me/${normalized}` : 'https://wa.me/';
+  const trimmedMsg = (message || '').trim();
+  return trimmedMsg ? `${base}?text=${encodeURIComponent(trimmedMsg)}` : base;
+}
+
 export type ErpModuleKey =
   | 'academic'
   | 'finance'

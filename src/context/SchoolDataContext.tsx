@@ -331,6 +331,13 @@ interface SchoolDataContextValue {
   }) => Promise<FeeReminder>;
   // Demo Control & Principal Permissions
   resetDemoWorkspace: (actorEmail: string, actorRole: UserRole) => Promise<void>;
+  applyMergedSnapshot: (
+    nextSnapshot: SchoolDatabaseSnapshot,
+    actorEmail: string,
+    actorRole: UserRole,
+    auditAction: string,
+    auditDetails: string
+  ) => Promise<void>;
   updatePrincipalPermissions: (
     perms: PrincipalPermissions,
     actorEmail: string,
@@ -2676,6 +2683,26 @@ export const SchoolDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
   };
 
+  const applyMergedSnapshot = async (
+    nextSnapshot: SchoolDatabaseSnapshot,
+    actorEmail: string,
+    actorRole: UserRole,
+    auditAction: string,
+    auditDetails: string
+  ) => {
+    if (actorRole !== 'admin' && actorRole !== 'super_admin') {
+      throw new Error('Only Admin or Super Admin can run merge restore or post-import cleanup.');
+    }
+    if (isSupabaseConfigured) {
+      throw new Error(
+        'Production Merge Restore requires running the verified server-side import worker so PostgreSQL transactions remain atomic. Download the validated preview report and run via Supabase SQL/Edge import.'
+      );
+    }
+    await schoolRepository.persistDemoFullSnapshot(nextSnapshot);
+    setData(nextSnapshot);
+    recordAudit(actorEmail, actorRole, auditAction, 'backup_restore', auditDetails);
+  };
+
   const updatePrincipalPermissions = async (
     perms: PrincipalPermissions,
     actorEmail: string,
@@ -4431,6 +4458,7 @@ export const SchoolDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         handleStudentWithdrawalOrTransfer,
         sendFeeReminder,
         resetDemoWorkspace,
+        applyMergedSnapshot,
         updatePrincipalPermissions,
         upsertAdmissionApplication,
         approveAdmissionAndRegisterStudent,

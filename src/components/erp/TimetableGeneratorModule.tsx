@@ -21,6 +21,7 @@ import {
   type TimetableGenerationResult,
 } from '../../services/timetableEngine';
 import type { TimetableConstraintConfig, TimetableSlot } from '../../types/school';
+import { SimpleTimetableBuilder } from './SimpleTimetableBuilder';
 
 const ALL_DAYS: TimetableSlot['day_of_week'][] = [
   'Monday',
@@ -42,9 +43,9 @@ export const TimetableGeneratorModule: React.FC = () => {
     savePeriodAttendance,
   } = useSchoolData();
 
-  const [moduleTab, setModuleTab] = useState<'schedule' | 'substitutes' | 'period_attendance'>(
-    'schedule'
-  );
+  const [moduleTab, setModuleTab] = useState<
+    'easy_builder' | 'schedule' | 'substitutes' | 'period_attendance'
+  >('easy_builder');
   const [subDate, setSubDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedAbsentSlotId, setSelectedAbsentSlotId] = useState('');
   const [selectedSubTeacherId, setSelectedSubTeacherId] = useState('');
@@ -400,15 +401,27 @@ export const TimetableGeneratorModule: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setModuleTab('schedule')}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold ${
-              moduleTab === 'schedule'
+            onClick={() => setModuleTab('easy_builder')}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+              moduleTab === 'easy_builder'
                 ? 'bg-[#0F294A] text-white'
                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
             <CalendarClock className="h-3.5 w-3.5" />
-            Timetable & Generator ({data.timetable.length})
+            Easy Weekly Builder
+          </button>
+          <button
+            type="button"
+            onClick={() => setModuleTab('schedule')}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+              moduleTab === 'schedule'
+                ? 'bg-[#0F294A] text-white'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Auto-Generator ({data.timetable.length})
           </button>
           <button
             type="button"
@@ -451,6 +464,8 @@ export const TimetableGeneratorModule: React.FC = () => {
           </button>
         </div>
       )}
+
+      {moduleTab === 'easy_builder' && <SimpleTimetableBuilder />}
 
       {moduleTab === 'schedule' && (
       <div className="grid gap-6 lg:grid-cols-12">

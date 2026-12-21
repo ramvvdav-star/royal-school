@@ -8,7 +8,7 @@ import {
   getAssignmentRemaining,
   roundCurrency,
 } from '../../services/accountingEngine';
-import { exportCsvReport } from '../../services/repository';
+import { exportCsvReport, exportExcelHtmlReport } from '../../services/repository';
 import type { FeeReceipt } from '../../types/school';
 
 type ReportSuite = 'collection' | 'outstanding' | 'financial' | 'verification';
@@ -196,10 +196,24 @@ export const FinancialReportsTab: React.FC<{
     return Array.from(map.entries());
   }, [filteredSubmissions]);
 
-  const handleExportCurrentReport = () => {
+  const handleExportCurrentReport = (format: 'csv' | 'xls' = 'csv') => {
+    const emit = (
+      baseName: string,
+      title: string,
+      headers: string[],
+      rows: Array<Array<string | number>>
+    ) => {
+      if (format === 'xls') {
+        exportExcelHtmlReport(`${baseName}.xls`, `${data.settings.school_name} — ${title}`, headers, rows);
+      } else {
+        exportCsvReport(`${baseName}.csv`, headers, rows);
+      }
+    };
+
     if (suite === 'collection') {
-      exportCsvReport(
-        `ris-collection-${granularity}-${today}.csv`,
+      emit(
+        `ris-collection-${granularity}-${today}`,
+        `Fee Collection Report (${granularity})`,
         [
           'Receipt No',
           'Payment Date',
@@ -231,8 +245,9 @@ export const FinancialReportsTab: React.FC<{
         ]
       );
     } else if (suite === 'outstanding') {
-      exportCsvReport(
-        `ris-outstanding-report-${today}.csv`,
+      emit(
+        `ris-outstanding-report-${today}`,
+        'Outstanding Dues & Defaulters Report',
         [
           'Student',
           'Admission No',
@@ -266,8 +281,9 @@ export const FinancialReportsTab: React.FC<{
         ]
       );
     } else if (suite === 'financial') {
-      exportCsvReport(
-        `ris-financial-summary-${today}.csv`,
+      emit(
+        `ris-financial-summary-${today}`,
+        'Institutional Financial Summary',
         ['Financial Metric', 'Amount (INR)'],
         [
           ['Total Fees Generated (Net)', totalGeneratedNet],
@@ -282,8 +298,9 @@ export const FinancialReportsTab: React.FC<{
         ]
       );
     } else {
-      exportCsvReport(
-        `ris-verification-report-${today}.csv`,
+      emit(
+        `ris-verification-report-${today}`,
+        'UPI Payment Verification Report',
         ['Date', 'Student', 'Transaction ID', 'UPI Ref', 'Amount (INR)', 'Status', 'Verified By', 'Reason'],
         filteredSubmissions.map((s) => {
           const stu = data.students.find((x) => x.id === s.student_id);
@@ -337,11 +354,19 @@ export const FinancialReportsTab: React.FC<{
           <div className="flex flex-wrap gap-2 no-print">
             <button
               type="button"
-              onClick={handleExportCurrentReport}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AD60] text-[#091B33] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => handleExportCurrentReport('csv')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#0F294A]/20 bg-white text-[#0F294A] font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:bg-slate-50"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Export Excel CSV</span>
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCurrentReport('xls')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D4AD60] text-[#091B33] font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:opacity-95"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Export Excel (.xls)</span>
             </button>
             <button
               type="button"

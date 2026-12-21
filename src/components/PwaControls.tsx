@@ -218,6 +218,11 @@ export function ConnectionBadge() {
 }
 
 export function PWAUpdateToast() {
+  if (!import.meta.env.PROD) return null;
+  return <PWAUpdateToastInner />;
+}
+
+function PWAUpdateToastInner() {
   const {
     offlineReady: [offlineReady, setOfflineReady],
     needRefresh: [needRefresh, setNeedRefresh],

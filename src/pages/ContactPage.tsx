@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Clock, Mail, MapPin, Phone, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone, ExternalLink } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { SeoHead } from '../components/SeoHead';
 import { useSchoolData } from '../context/SchoolDataContext';
-import { schoolRepository } from '../services/repository';
+import { buildWhatsAppUrl, schoolRepository } from '../services/repository';
 
 export const ContactPage: React.FC = () => {
   const { data } = useSchoolData();
@@ -26,6 +26,10 @@ export const ContactPage: React.FC = () => {
     `${settings.school_name}, ${settings.address_line}, ${settings.city}, ${settings.state} ${settings.postal_code}`
   );
   const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+  const whatsappUrl = buildWhatsAppUrl(
+    settings.whatsapp_number || settings.phone,
+    `Hello ${settings.school_name}, I would like to enquire about admissions.`
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,6 +138,15 @@ export const ContactPage: React.FC = () => {
                 >
                   <span>Google Maps Directions</span>
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 text-white text-xs font-semibold uppercase tracking-wider hover:bg-emerald-800"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>WhatsApp Enquiry</span>
                 </a>
                 <Link
                   to="/admissions"

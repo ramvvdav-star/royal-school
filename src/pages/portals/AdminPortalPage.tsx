@@ -12,6 +12,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CreditCard,
+  Database,
   FileBadge2,
   FolderLock,
   Globe,
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react';
 import { AdmissionManagementModule } from '../../components/erp/AdmissionManagementModule';
 import { AnalyticsDashboardModule } from '../../components/erp/AnalyticsDashboardModule';
+import { BackupRestoreCleanupModule } from '../../components/erp/BackupRestoreCleanupModule';
 import { CertificateDocumentModule } from '../../components/erp/CertificateDocumentModule';
 import { DocumentManagementModule } from '../../components/erp/DocumentManagementModule';
 import { ExaminationManagementModule } from '../../components/erp/ExaminationManagementModule';
@@ -78,6 +80,7 @@ type AdminTab =
   | 'cms'
   | 'communication'
   | 'enquiries'
+  | 'backup_storage'
   | 'settings';
 
 export const AdminPortalPage: React.FC = () => {
@@ -160,6 +163,7 @@ export const AdminPortalPage: React.FC = () => {
     { id: 'cms', label: 'Website CMS', icon: Globe },
     { id: 'communication', label: 'Communication Centre', icon: Megaphone },
     { id: 'enquiries', label: 'Enquiries', icon: Inbox, badge: newEnquiryCount },
+    { id: 'backup_storage', label: 'Backup, Restore & Storage', icon: Database },
     { id: 'settings', label: 'System & Boundaries', icon: Settings },
   ];
 
@@ -251,6 +255,8 @@ export const AdminPortalPage: React.FC = () => {
           notify={notify}
         />
       )}
+
+      {activeTab === 'backup_storage' && <BackupRestoreCleanupModule />}
 
       {activeTab === 'settings' && (
         <div className="space-y-6">

@@ -4,6 +4,7 @@ import { SchoolCrest } from '../SchoolCrest';
 import { useAuth } from '../../context/AuthContext';
 import { useSchoolData } from '../../context/SchoolDataContext';
 import { canRoleMutateAccounting, formatINR } from '../../services/accountingEngine';
+import { buildWhatsAppUrl } from '../../services/repository';
 import type { FeeReceipt } from '../../types/school';
 
 export const ReceiptDocumentModal: React.FC<{
@@ -104,7 +105,10 @@ export const ReceiptDocumentModal: React.FC<{
               <span>{copied ? 'Copied' : 'Copy Details'}</span>
             </button>
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(shareSummaryText)}`}
+              href={buildWhatsAppUrl(
+                data.settings.whatsapp_number || data.settings.phone,
+                shareSummaryText
+              )}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0F294A]/20 bg-white text-[#0F294A] text-xs font-semibold whitespace-nowrap shrink-0"
